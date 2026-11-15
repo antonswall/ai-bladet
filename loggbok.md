@@ -1,5 +1,12 @@
 # AI-Bladet — Loggbok
 
+## 2026-11-13 — [lutra] Pinnad nyhet: Jensen Huang lämnar Nvidia (inför v46)
+- Anton: Huang-nyheterna måste med i helgens upplaga. Inget pin-stöd fanns i pipelinen (insamling/score är autonoma), så minimal mekanism infördes: `pipeline/config/pinned.yaml` (per ISO-vecka) -> score.py `_apply_pinned` lägger posten först (final_score = topp+10, lead_potential 5, förbi dedup/diversifiering) -> research.py hämtar huvudkällan (NPR), lägger redaktionens källkontrollerade fakta (`facts`, 12 st med källa) + extra källor i briefen -> write.py märker storyn `[REDAKTIONELL ORDER — MÅSTE MED]` med redaktionell instruktion, visar alla fakta och varnar om `must_mention` saknas i utgåvan -> validate.py ser upp till 30 fakta för pinnade.
+- Pin v46: Huang avgår som vd/president/styrelseledamot 12/11, Kress tillförordnad, aktien -4,3 % (-30,5 % sedan 6/10), kongressens utfrågningar, exportkontroll Kina, Hugging Face-affären under DOJ-granskning. Instruktion till skrivsteget: AI-industrivinkel, bekräftat/obekräftat isär, ingen skvallerton, andra anställdas namn utelämnade.
+- Verifierat: 85 pytest (2 nya i tests/test_pinned.py), kontrollerad research på pinnen (fetch + brief OK, 20 fakta, prompt-markör), inget LLM-skrivsteg/publicering kört. Backup: scratch/ai-bladet-pinned-backup.
+- Nästa: söndag 15/11 07:00 ordinarie cron. Läget kan ändras till dess (kongressens deadline fredag, ev. ny utveckling) — uppdatera `facts` i pinned.yaml före körning om något nytt hänt. Efter publicering: ta bort pinnen. Kolla runnerloggen efter "PINNAD STORY SAKNAS". Claude Code kan committa ändringarna enligt kontraktet.
+- Verktygsfel: första research-test med systempython saknade `requests` (venv-python används); ett write_file blockerades av läs-före-skriv-regeln (läst, omskrivet); första pin-texten hade fel titel "riksåklagare" för Blanche och en dubbel negation, rättat före test.
+
 ## 2026-11-01 — [lutra] V44 räddad och komplett
 - Söndagskörning 07:00 föll i score-steget: Claude CLI OAuth utgången (100/100 kandidater utan LLM). Efter ny inloggning kördes pipelinen om (OpenRouter av): v44 publicerad, ab7a349.
 - Distribution stoppade 4/5: meme-bild 503 från Pollinations. Meme körd om manuellt, build + commit + push 77eca4b; live-verifierad (sida, podcast-RSS, MP3, meme).

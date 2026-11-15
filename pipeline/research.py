@@ -205,6 +205,14 @@ def research(input_path: Path, output_path: Path, max_stories: int = MAX_STORIES
             else:
                 print("failed ⚠️")
 
+        if c.get("pinned"):
+            brief = dict(brief or {"summary": c.get("summary", ""), "numbers": [],
+                                   "quotes": [], "swedish_angle": ""})
+            brief["key_facts"] = list(brief.get("key_facts", [])) + list(c.get("editor_facts", []))
+            brief_ok = True
+        else:
+            brief_ok = brief is not None
+
         researched.append({
             "source_id": c.get("source_id", ""),
             "source_label": c.get("source_label", ""),
@@ -215,10 +223,14 @@ def research(input_path: Path, output_path: Path, max_stories: int = MAX_STORIES
             "lead_potential": ai_score.get("lead_potential", 1),
             "actionable": ai_score.get("actionable", False),
             "title": title,
+            "pinned": bool(c.get("pinned")),
+            "editor_note": c.get("editor_note", ""),
+            "must_mention": c.get("must_mention", []),
             "url": fetch_result["fetched_url"],
             "full_text_excerpt": full_text[:500] if full_text else "",
             "fetch_success": fetch_result["fetch_success"],
-            "brief_success": brief is not None,
+            "brief_success": brief_ok,
+            "sources": c.get("sources", []),
             "fact_brief": brief or {"summary": "Kunde inte extrahera text", "key_facts": []},
         })
 

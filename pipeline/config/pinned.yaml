@@ -1,0 +1,41 @@
+# Redaktionellt prioriterade nyheter (Anton) — tvingas först i kandidatlistan
+# för angiven vecka, förbi dedup/score/diversifiering. Ta bort poster efter
+# publicering. Fält: week (ÅÅÅÅ-VV), title, url (huvudkälla som hämtas),
+# summary, published, category, note (instruktion till skrivsteget),
+# facts (redaktionens källkontrollerade fakta, läggs i faktabriefen),
+# sources (extra käll-URL:er), must_mention (varningskoll efter skrivning).
+pinned:
+  - week: "2026-46"
+    title: "Jensen Huang lämnar Nvidia efter uppgifter om affärer och misstänkt kinesisk underrättelsekoppling"
+    url: "https://npr.org/2026/11/12/nx-s1-6037833/jensen-huang-nvidia-stepped-down"
+    summary: "Nvidia meddelade torsdag 12/11 att Jensen Huang lämnar som vd, president och styrelseledamot med omedelbar verkan. CFO Colette Kress är tillförordnad vd medan styrelsen söker efterträdare. Aktien föll kraftigt och kongressen vill höra Huang."
+    published: "2026-11-12T12:00:00+00:00"
+    category: "Branschen"
+    note: >-
+      MÅSTE MED, helst som lead (segment bransch). Vinkla mot AI-industrin:
+      Nvidias dominans över AI-chipmarknaden, följder för chipexport till Kina,
+      succession och styrning, marknadsvärde och kongressens utfrågningar.
+      Håll isär bekräftat och obekräftat: bara Huangs egen medgivna otrohet är
+      bekräftad av honom själv. Uppgifterna om relationen med Alice Huang och
+      om en andra relation med en anställd kommer från NYT och andra medier med
+      anonyma källor. Alice Huang är inte släkt med Jensen Huang. Ingen
+      skvallerton; nämn inga privata detaljer utöver vad som krävs för att
+      förklara avgången. Använd bara fakta ur briefen (nyckelfakta nedan).
+    must_mention: ["Huang", "Nvidia"]
+    sources:
+      - "https://theguardian.com/technology/2026/nov/12/nvidia-ceo-jensen-huang-resigns"
+      - "https://cnbc.com/2026/11/12/nvidia-jensen-huang-ceo-live-updates.html"
+      - "https://edition.cnn.com/2026/11/11/business/live-news/nvidia-jensen-huang-investigation-fallout"
+    facts:
+      - "Nvidias styrelse meddelade torsdag 12 november 2026 att Jensen Huang avgår som vd, president och styrelseledamot med omedelbar verkan; han ska enligt en bolagsföreträdare inte arbeta för Nvidia i någon roll framöver (Guardian, NBC). Styrelsens uttalande nämnde inte skandalen och innehöll inget citat från Huang."
+      - "CFO Colette Kress är tillförordnad vd och behåller CFO-rollen under sökningen efter en permanent efterträdare; styrelsen ska överväga både interna och externa kandidater (CNBC, Variety). Styrelsen utsåg samtidigt sin första ordförande, Harvey Jones (CNN)."
+      - "Huang medgav söndag 8 november i ett internt meddelande att han varit otrogen mot sin fru (NBC). Styrelsen inledde då en utredning, ledd av advokatfirman Wachtell, Lipton, Rosen & Katz, av om han varit mål för en utländsk underrättelseoperation."
+      - "New York Times har rapporterat att Alice Huang, chef på Singapore-företaget Megaspeed (en Nvidia-kund), enligt amerikanska underrättelseuppgifter rekryterats av Kinas säkerhetstjänst MSS; hon är inte släkt med Jensen Huang. Kina avvisar uppgifterna som förtal. USA:s justitieminister Todd Blanche sa torsdag att Justitiedepartementet inte har fastställt om hon är kinesisk agent (CNN)."
+      - "Megaspeed och närstående bolag är föremål för amerikansk brottsutredning om misstänkt smuggling av avancerade chip till Kina (NBC, NYT)."
+      - "NYT rapporterade onsdag 11 november, med fem anonyma källor, att Huang även haft en relation med en chef som rapporterade till honom; Reuters rapporterade om en intim relation med en andra anställd (CNBC). Nvidia nämnde inte detta i sitt uttalande."
+      - "Nvidia uppskattas av NYT kontrollera omkring 90 procent av marknaden för avancerade AI-chip. Huang ledde bolaget med flera dussin direktrapporterande (CNN: omkring 60) och utan formell efterträdarplan."
+      - "Aktien föll som mest 13–16 procent efter beskedet men stängde torsdagen ned 4,3 procent, vilket raderade omkring 182 miljarder dollar i börsvärde (CNN, NBC). Sedan rekordnivån 6 oktober har Nvidia tappat 30,5 procent, ungefär 1,76 biljoner dollar (CNN). AMD steg 3 procent och Broadcom över 5 procent (CNBC)."
+      - "Tre husutskott har begärt att Huang inställer sig för en sluten genomgång, och Senatens bankutskott har bett Huang och handelsminister Howard Lutnick vittna 3 december (CNN). Utskottsordförande Brian Mast sa att Huang är beredd att vittna så tidigt som nästa vecka (CNBC)."
+      - "Huang har varit en av president Trumps närmaste tekniska rådgivare och drivit på för färre restriktioner för chipförsäljning till Kina. Analytiker vid Eurasia Group bedömer enligt CNN att fler exportrestriktioner är sannolika; Trump ska träffa Kinas president Xi vid APEC-mötet senare i november."
+      - "Nvidias avtalade förvärv av Hugging Face, som tillkännagavs i somras, granskas av Justitiedepartementet (CNN). Nvidia planerar fortsatt att redovisa kvartalsrapport tisdag 17 november (NPR)."
+      - "Analytiker pekar på CFO Kress, Ian Buck (hyperscale), Bryan Catanzaro, teknikchef Michael Kagan och chefsforskare Bill Dally som möjliga efterträdare (CNBC); Huang sa i oktober till Bloomberg att han hoppades att nästa vd redan fanns i bolaget (NPR)."

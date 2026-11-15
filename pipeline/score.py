@@ -310,6 +310,47 @@ def _default_scores(batch: list[dict], start_idx: int) -> list[dict]:
 KATEGORI_BONUS = {}
 
 
+def _apply_pinned(candidates: list[dict], week: str) -> list[dict]:
+    """Lägg redaktionellt prioriterade nyheter (config/pinned.yaml) först."""
+    try:
+        import yaml
+        with open(PIPELINE_DIR / "config" / "pinned.yaml", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+    except FileNotFoundError:
+        return candidates
+    pins = [p for p in cfg.get("pinned", []) if str(p.get("week")) == week]
+    if not pins:
+        return candidates
+    pinned_urls = {p["url"] for p in pins}
+    rest = [c for c in candidates if c.get("url") not in pinned_urls]
+    top_score = max((c.get("final_score", 0) for c in rest), default=0)
+    out = []
+    for p in pins:
+        out.append({
+            "source_id": "pinned",
+            "source_label": p.get("source_label", "Redaktionen"),
+            "tier": 1,
+            "type": "pinned",
+            "title": p["title"],
+            "url": p["url"],
+            "summary": p.get("summary", ""),
+            "published": p.get("published", ""),
+            "pinned": True,
+            "editor_note": " ".join(str(p.get("note", "")).split()),
+            "must_mention": p.get("must_mention", []),
+            "editor_facts": p.get("facts", []),
+            "sources": p.get("sources", []),
+            "_ai_score": {"score": 10, "lead_potential": 5, "actionable": False,
+                          "swedish_relevance": 0,
+                          "category": p.get("category", "Övrigt"),
+                          "model_release": False, "release_status": "none",
+                          "reason": "Redaktionellt prioriterad (pinned.yaml)"},
+            "final_score": top_score + 10,
+        })
+    print(f"  📌 {len(out)} redaktionellt prioriterade nyheter först")
+    return out + rest
+
+
 def final_score(c: dict) -> float:
     """Beräkna slutgiltig viktad score med temporal decay."""
     ai = c.get("_ai_score", {})
@@ -454,6 +495,8 @@ def score(input_path: Path, output_path: Path) -> dict:
 
     # Diversifiera topp-10: max 2 stories per företag/ämne
     candidates = _diversify_top(candidates, top_n=20, max_per_entity=2)
+
+    candidates = _apply_pinned(candidates, output_path.stem)
 
     # Skriv output
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

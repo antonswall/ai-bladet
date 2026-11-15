@@ -350,6 +350,8 @@ def build_prompt(stories: list[dict], week: str, year: int,
         # Markörer byggs utanför f-stringen — non-ASCII i f-string-uttryck
         # kraschar macOS Python 3.11 (se loggbok 2026-07-12)
         lead_mark = "[LEAD CANDIDATE]" if lead >= 4 else ""
+        if s.get("pinned"):
+            lead_mark += "[REDAKTIONELL ORDER — MÅSTE MED I UTGÅVAN] " + s.get("editor_note", "")
         aktion_mark = "[AKTIONABEL — ändrar AI-byggares vardag denna vecka]" if actionable else ""
         release_mark = f"[MODELLSLÄPP — status: {release_status}]" if model_release else ""
         stories_text += f"""
@@ -363,7 +365,7 @@ Svensk vinkel: {swedish or 'Nej'}
 Sammanfattning: {summary}
 
 Nyckelfakta:
-{chr(10).join(f'  • {f}' for f in facts[:5])}
+{chr(10).join(f'  • {f}' for f in facts[:(30 if s.get("pinned") else 5)])}
 
 Siffror:
 {chr(10).join(f'  • {n.get("value", "")} — {n.get("context", "")}' for n in numbers[:3])}
@@ -566,6 +568,11 @@ def write_issue(input_path: Path, output_path: Path, feedback: str = "") -> dict
         prompt += f"\n\n⚠️  TIDIGARE VALIDERINGSFEL ATT ÅTGÄRDA:\n{feedback}\n"
         prompt += "Skriv om utgåvan och åtgärda dessa specifika fel. Behåll allt annat som är korrekt."
 
+    must = [(s.get("title", ""), s.get("must_mention", [])) for s in top_stories if s.get("pinned")]
+    if must:
+        prompt += ("\n\nREDAKTIONELL ORDER: stories märkta [REDAKTIONELL ORDER] är beställda av "
+                   "redaktören och MÅSTE finnas i utgåvan (lead om de är veckans största, annars "
+                   "full story). Följ deras instruktion; hitta inte på fakta utöver research.\n")
     print(f"  🤖 Skickar {len(top_stories)} stories till Sonnet...")
     print(f"     (prompt: ~{len(prompt)//1000}k tokens)")
 
@@ -582,6 +589,11 @@ def write_issue(input_path: Path, output_path: Path, feedback: str = "") -> dict
         print(f"\n❌ Parse-fel: {e}")
         print(f"\nRådata från Sonnet (första 500 tecken):\n{response[:500]}")
         return {"success": False, "error": str(e)}
+
+    for _t, _kw in must:
+        missing = [k for k in _kw if k.lower() not in output.lower()]
+        if missing:
+            print(f"  ⚠️  PINNAD STORY SAKNAS i utgåvan ({_t[:50]}): {missing}")
 
     # Skriv till content/
     CONTENT_DIR.mkdir(parents=True, exist_ok=True)

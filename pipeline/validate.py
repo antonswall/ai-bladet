@@ -193,7 +193,7 @@ def validate_issue(issue: dict, research_stories: list[dict],
 
         if facts:
             parts.append("Nyckelfakta:")
-            parts.extend(f"  • {f}" for f in facts[:8])
+            parts.extend(f"  • {f}" for f in facts[:(30 if s.get("pinned") else 8)])
 
         if numbers:
             parts.append("Siffror:")
