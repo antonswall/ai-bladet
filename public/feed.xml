@@ -7,6 +7,13 @@
 <atom:link href="https://ai-bladet.pages.dev/feed.xml" rel="self" type="application/rss+xml"/>
 <language>sv</language>
 <item>
+  <title>Gemini 4 Neon, Inkling 2 Mini och AI som snabbar på AI-forskning — Vecka 47 2026</title>
+  <description>Google släpper Gemini 4 Neon, OpenAI mäter AI-forskningens acceleration och PostgreSQL 19 försenades av säkerhetsfynd.</description>
+  <link>https://ai-bladet.pages.dev/v/2026/47/</link>
+  <guid>https://ai-bladet.pages.dev/v/2026/47/</guid>
+  <pubDate>Sun, 22 Nov 2026 00:00:00 GMT</pubDate>
+</item>
+<item>
   <title>Nvidias vd Huang avgår – Gemini 4 Carbon och ChatGPT Wallet — Vecka 46 2026</title>
   <description>Nvidia byter vd efter skandal, Google öppnar Gemini 4 Carbon, OpenAI lanserar betalande agenter och llama.cpp når version 1.0.</description>
   <link>https://ai-bladet.pages.dev/v/2026/46/</link>
@@ -138,13 +145,6 @@
   <link>https://ai-bladet.pages.dev/v/2026/28/</link>
   <guid>https://ai-bladet.pages.dev/v/2026/28/</guid>
   <pubDate>Sun, 05 Jul 2026 00:00:00 GMT</pubDate>
-</item>
-<item>
-  <title>xAI:s veckosaga: 20 miljarder, Grok 4 och ett Pentagon-avtal — Vecka 27 2026</title>
-  <description>xAI stänger en jätterunda på 20 miljarder dollar och levererar AI till tre miljoner amerikanska soldater.</description>
-  <link>https://ai-bladet.pages.dev/v/2026/27/</link>
-  <guid>https://ai-bladet.pages.dev/v/2026/27/</guid>
-  <pubDate>Sun, 28 Jun 2026 00:00:00 GMT</pubDate>
 </item>
 </channel>
 </rss>
