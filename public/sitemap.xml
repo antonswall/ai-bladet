@@ -350,6 +350,12 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://ai-bladet.pages.dev/audio/2026-48.mp3</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://ai-bladet.pages.dev/audio/test.mp3</loc>
     <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
@@ -447,6 +453,12 @@
   </url>
   <url>
     <loc>https://ai-bladet.pages.dev/memes/2026-47.png</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://ai-bladet.pages.dev/memes/2026-48.png</loc>
     <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
