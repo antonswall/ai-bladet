@@ -7,6 +7,13 @@
 <atom:link href="https://ai-bladet.pages.dev/feed.xml" rel="self" type="application/rss+xml"/>
 <language>sv</language>
 <item>
+  <title>Delstater går mot AI-leksaker och chattförsäljning — Vecka 48 2026</title>
+  <description>New York förbjuder AI-leksaker i fem år, 42 åklagare går mot Character.AI och Inkling-2-Mini når Mac.</description>
+  <link>https://ai-bladet.pages.dev/v/2026/48/</link>
+  <guid>https://ai-bladet.pages.dev/v/2026/48/</guid>
+  <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+</item>
+<item>
   <title>Gemini 4 Neon, Inkling 2 Mini och AI som snabbar på AI-forskning — Vecka 47 2026</title>
   <description>Google släpper Gemini 4 Neon, OpenAI mäter AI-forskningens acceleration och PostgreSQL 19 försenades av säkerhetsfynd.</description>
   <link>https://ai-bladet.pages.dev/v/2026/47/</link>
@@ -138,13 +145,6 @@
   <link>https://ai-bladet.pages.dev/v/2026/29/</link>
   <guid>https://ai-bladet.pages.dev/v/2026/29/</guid>
   <pubDate>Sun, 12 Jul 2026 00:00:00 GMT</pubDate>
-</item>
-<item>
-  <title>AI snabbar upp forskningen – men smalnar av den — Vecka 28 2026</title>
-  <description>AI gör forskare snabbare men riskerar att homogenisera vetenskapen – plus: datacentermotståndet växer.</description>
-  <link>https://ai-bladet.pages.dev/v/2026/28/</link>
-  <guid>https://ai-bladet.pages.dev/v/2026/28/</guid>
-  <pubDate>Sun, 05 Jul 2026 00:00:00 GMT</pubDate>
 </item>
 </channel>
 </rss>
