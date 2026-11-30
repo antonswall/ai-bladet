@@ -1,5 +1,11 @@
 # AI-Bladet — Loggbok
 
+## 2026-11-30 — [lutra] V48 omskriven med bredare nyhetsurval
+- Poängsättning, källor, research och skrivning prioriterar samhället, ekonomin, politiken och betydande modellnyheter. Repon filtreras bort, nischstoff får högst en notis och källor utan faktaunderlag går inte till skrivsteget. Nya nummer använder sajtens befintliga format utan segment.
+- V48 fick huvudnyheten ”Vem ska betala för AI-boomen?” och fyra fulla artiklar om Tidal, Character.AI, AcadeMedia och Nvidia. Originalutgåvan, ljudet och memet finns under `pipeline/output/redo-2026-48/backup.sc6JFz/`.
+- Claude CLI svarade att OAuth-sessionen hade löpt ut. Omkörningen använder gpt-6-luna via en tillfällig lokal wrapper med `AI_BLADET_ALLOW_OPENROUTER=0`. Ordinarie modellväg behöver en ny Claude-inloggning inför nästa körning.
+- Validering PASS, 5/5 huvudkällor och samtliga hårda grindar godkända. Två kvarvarande modellflaggor stämdes av direkt med SVT:s rapportering och AcadeMedias pressmeddelande. Nio regressionstester kördes rött och sedan grönt. Hela sviten gav 94 Python-tester, fyra deltester och åtta Node-tester. Bygget visade fyra artiklar och Kortnytt.
+
 ## 2026-11-13 — [lutra] Pinnad nyhet: Jensen Huang lämnar Nvidia (inför v46)
 - Anton: Huang-nyheterna måste med i helgens upplaga. Inget pin-stöd fanns i pipelinen (insamling/score är autonoma), så minimal mekanism infördes: `pipeline/config/pinned.yaml` (per ISO-vecka) -> score.py `_apply_pinned` lägger posten först (final_score = topp+10, lead_potential 5, förbi dedup/diversifiering) -> research.py hämtar huvudkällan (NPR), lägger redaktionens källkontrollerade fakta (`facts`, 12 st med källa) + extra källor i briefen -> write.py märker storyn `[REDAKTIONELL ORDER — MÅSTE MED]` med redaktionell instruktion, visar alla fakta och varnar om `must_mention` saknas i utgåvan -> validate.py ser upp till 30 fakta för pinnade.
 - Pin v46: Huang avgår som vd/president/styrelseledamot 12/11, Kress tillförordnad, aktien -4,3 % (-30,5 % sedan 6/10), kongressens utfrågningar, exportkontroll Kina, Hugging Face-affären under DOJ-granskning. Instruktion till skrivsteget: AI-industrivinkel, bekräftat/obekräftat isär, ingen skvallerton, andra anställdas namn utelämnade.

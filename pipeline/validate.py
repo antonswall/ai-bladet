@@ -28,6 +28,7 @@ from urllib.parse import urlparse, urlunparse
 
 import requests
 
+from editorial import TECHNICAL_HEADLINE, brief_only, has_evidence
 from llm import llm_call
 import yaml
 
@@ -84,6 +85,33 @@ def parse_issue(content_path: Path) -> dict | None:
             val = m.group(1).strip().strip('"').strip("'")
             return val
         return default
+
+    if _re_field("edition_format") == "news":
+        try:
+            fm = yaml.safe_load(fm_text)
+        except yaml.YAMLError as error:
+            print(f"  ❌ Ogiltig frontmatter: {error}")
+            return None
+        if not isinstance(fm, dict) or not isinstance(fm.get("lead"), dict):
+            print("  ❌ Ogiltig huvudnyhet i frontmatter")
+            return None
+        stories = fm.get("stories", [])
+        if not isinstance(stories, list) or not all(isinstance(story, dict) for story in stories):
+            print("  ❌ Ogiltig artikellista i frontmatter")
+            return None
+        for article in [fm["lead"], *stories]:
+            fields = ("headline", "ingress", "analysis", "body", "kicker", "image", "source_url")
+            if not all(isinstance(article.get(field, ""), str) for field in fields):
+                print("  ❌ Ogiltigt textfält i en artikel")
+                return None
+        for key in ("briefs", "briefs_bransch", "briefs_vart_att_veta"):
+            values = fm.get(key, [])
+            if not isinstance(values, list) or not all(isinstance(item, str) for item in values):
+                print(f"  ❌ Ogiltig notislista i {key}")
+                return None
+        for key in ("year", "week", "date", "title", "summary"):
+            fm[key] = str(fm.get(key, ""))
+        return {"frontmatter": fm, "body": body, "full_text": text}
 
     def _parse_lead():
         lead = {}
@@ -174,6 +202,11 @@ def validate_issue(issue: dict, research_stories: list[dict],
     """Kör validering på hela utgåvan."""
     fm = issue["frontmatter"]
     body = issue["body"]
+    news_edition = fm.get("edition_format") == "news"
+    used_research = research_stories
+    news_editorial = {"ok": True, "reason": ""}
+    if news_edition:
+        news_editorial, used_research = _check_news_editorial(issue, research_stories)
 
     # Bygg research context — inkludera summary, nyckelfakta OCH siffror
     research_parts = []
@@ -191,6 +224,9 @@ def validate_issue(issue: dict, research_stories: list[dict],
         if summary:
             parts.append(f"Brief: {summary}")
 
+        if b.get("source_date"):
+            parts.append(f"Publicerad: {b['source_date']}")
+
         if facts:
             parts.append("Nyckelfakta:")
             parts.extend(f"  • {f}" for f in facts[:(30 if s.get("pinned") else 8)])
@@ -201,6 +237,10 @@ def validate_issue(issue: dict, research_stories: list[dict],
                 f"  • {n.get('value', '')} — {n.get('context', '')}"
                 for n in numbers[:8]
             )
+
+        if b.get("quotes"):
+            parts.append("Citat:")
+            parts.extend(f"  • {q.get('text', '')} — {q.get('speaker', '')}" for q in b["quotes"][:2])
 
         if sources:
             parts.append("Fler källor:")
@@ -213,7 +253,7 @@ def validate_issue(issue: dict, research_stories: list[dict],
 
     # Extrahera text per story från utgåvan
     story_sections = []
-    if "stories:" in body or "stories:" in str(fm):
+    if news_edition or "stories:" in body or "stories:" in str(fm):
         # Prova att hitta stories i frontmatter
         for s in fm.get("stories", []):
             headline = s.get("headline", "")
@@ -223,7 +263,10 @@ def validate_issue(issue: dict, research_stories: list[dict],
                 section = f"RUBRIK: {headline}"
                 if ingress:
                     section += f"\nINGRESS: {ingress}"
-                section += f"\nTEXT: {body_text[:500]}"
+                section += f"\nTEXT: {body_text}"
+                quote = s.get("quote")
+                if isinstance(quote, dict) and quote.get("text"):
+                    section += f"\nCITAT: {quote['text']} — {quote.get('speaker', '')}"
                 story_sections.append(section)
 
     # Lead
@@ -237,15 +280,6 @@ def validate_issue(issue: dict, research_stories: list[dict],
                    fm.get("briefs_bransch", []) +
                    fm.get("briefs_vart_att_veta", []))
 
-    # Claims att verifiera
-    claims = {
-        "lead": lead_text,
-        "title": fm.get("title", ""),
-        "summary": fm.get("summary", ""),
-        "stories": story_sections[:6],
-        "briefs": alla_briefs[:10],
-    }
-
     # Bygg prompt
     claims_text = "LEAD:\n" + lead_text + "\n\n"
     claims_text += f"TITEL: {fm.get('title', '')}\n\n"
@@ -257,13 +291,20 @@ def validate_issue(issue: dict, research_stories: list[dict],
     for i, b in enumerate(alla_briefs):
         claims_text += f"BRIEF {i+1}: {b}\n"
 
+    editorial_instruction = ""
+    if news_edition:
+        editorial_instruction = (
+            "8. HUVUDNYHET OCH FULLA ARTIKLAR: Sätt high om vinkeln främst är "
+            "ett repo, releasenotiser, ett nischverktyg, ren benchmark eller hårdvarudetalj. "
+            "Sätt high för en notis som bara bygger på en rubrik eller saknar källstöd."
+        )
     prompt = f"""Verifiera AI-nyhetsartikeln nedan mot de underliggande research-briefsen.
 
 RESEARCH (faktabaser):
 {research_ctx[:18000]}
 
-UTGÅVA ATT VERIFIERA:
-{claims_text[:6000]}
+UTGÅVA ATT VERIFIERA (utgåvedatum {fm.get("date", "")}):
+{claims_text}
 
 Kontrollera:
 1. ALLA påståenden — stöds de av research?
@@ -273,6 +314,7 @@ Kontrollera:
 5. DATUMKONTROLL — Är källorna från senaste 7 dagarna? Om äldre: finns ny vinkel?
 6. ATTRIBUERING — Är leverantörspåståenden ("4x snabbare", "6x effektivitet") attribuerade?
 7. ANALYS — Är "AI-Bladets analys" och ingresserna grundade i research? Tolkning är OK, men inga lösryckta fakta eller framtidspåståenden som saknar stöd.
+{editorial_instruction}
 Lista bara faktiska problem. Om ett påstående stöds och inte har något separat sakfel ska det inte finnas i issues.
 
 Svara endast med JSON:
@@ -296,10 +338,10 @@ Svara endast med JSON:
     result = _normalize_factual_validation(_parse_validation(response))
 
     # Koll av käll-URLs
-    result["url_checks"] = _check_urls(research_stories)
+    result["url_checks"] = _check_urls(used_research)
 
     # Sammantaget
-    result["lead_sources"] = _check_lead_sources(research_stories)
+    result["lead_sources"] = _check_lead_sources(used_research)
     result["duplication"] = _check_duplication(issue, previous_issue=previous_issue)
     result["se_eu_angle"] = _check_se_eu_angle(issue, research_stories)
 
@@ -309,6 +351,7 @@ Svara endast med JSON:
     # Segmentkontroller (endast nya segmenterade nummer — gamla format passerar)
     result["lead_verktyg"] = _check_lead_verktyg(issue, research_stories)
     result["konsekvensrad"] = _check_konsekvensrad(issue)
+    result["news_editorial"] = news_editorial
 
     # Hård gate: en enda obekräftad HIGH-allvarlig faktaflagga blockerar deploy,
     # oavsett pass-rate. (Anton 2026-06-18: fakta går före kadens. Retry-loopen i
@@ -327,6 +370,7 @@ Svara endast med JSON:
                       not result["high_issues"] and
                       result.get("word_counts", {}).get("all_ok", True) and
                       result["lead_verktyg"]["ok"] and
+                      result["news_editorial"]["ok"] and
                       result["konsekvensrad"]["ok"])
 
     return result
@@ -341,10 +385,49 @@ def _ar_segmenterad(fm: dict) -> bool:
         return True
     return bool(fm.get("briefs_bransch") or fm.get("briefs_vart_att_veta"))
 
+
+def _check_news_editorial(issue: dict, research_stories: list[dict]) -> tuple[dict, list[dict]]:
+    fm = issue["frontmatter"]
+    problems = []
+    used_research = []
+    by_url = {story.get("url"): story for story in research_stories}
+    seen_urls = set()
+    if _ar_segmenterad(fm):
+        problems.append("Utelämna segmentfält i den nyhetsbaserade utgåvan.")
+    if not 1 <= len(fm.get("stories", [])) <= 5:
+        problems.append("Välj 1–5 fulla nyhetsartiklar utöver huvudnyheten.")
+    try:
+        issue_date = date.fromisoformat(str(fm.get("date")))
+    except ValueError:
+        return {"ok": False, "reason": "Utgåvan saknar giltigt datum."}, used_research
+
+    for story in [fm.get("lead", {}), *fm.get("stories", [])]:
+        headline = story.get("headline") or "Artikel utan rubrik"
+        url = story.get("source_url")
+        evidence = by_url.get(url) if isinstance(url, str) and url else None
+        if not evidence or not has_evidence(evidence) or brief_only(evidence, evidence.get("ai_score", {})):
+            problems.append(f"Välj verifierat nyhetsunderlag för {headline}.")
+            continue
+        if url in seen_urls:
+            problems.append(f"Använd inte samma huvudkälla för två artiklar ({headline}).")
+        seen_urls.add(url)
+        used_research.append(evidence)
+        try:
+            age = (issue_date - date.fromisoformat(str(evidence["fact_brief"].get("source_date")))).days
+        except ValueError:
+            age = -1
+        if not 0 <= age < 7:
+            problems.append(f"Välj en daterad huvudkälla från utgåvans vecka för {headline}.")
+        public_text = " ".join(story.get(field, "") for field in ("headline", "ingress", "body", "analysis"))
+        if story.get("kicker", "").casefold() == "verktyg" or TECHNICAL_HEADLINE.search(public_text):
+            problems.append(f"Ta bort verktygsvinkeln eller de tekniska versionsdetaljerna i {headline}.")
+
+    return {"ok": not problems, "reason": " ".join(problems)}, used_research
+
 def _check_lead_verktyg(issue: dict, research_stories: list[dict]) -> dict:
     """Kontrollera segmentkontrakt utan att förbjuda samhällsnyheter som lead."""
     fm = issue.get("frontmatter", {})
-    if not _ar_segmenterad(fm):
+    if fm.get("edition_format") == "news" or not _ar_segmenterad(fm):
         return {"ok": True, "reason": "Legacy-format — segmentkrav gäller ej"}
     segment = fm.get("lead", {}).get("segment", "").lower()
     if segment not in {"verktyg", "bransch"}:
@@ -355,14 +438,19 @@ def _check_konsekvensrad(issue: dict) -> dict:
     """Regel 19: Varje bransch-story och bransch-brief måste innehålla
     'Vad betyder det för dig:'. Gäller endast segmenterade nummer."""
     fm = issue.get("frontmatter", {})
-    if not _ar_segmenterad(fm):
+    news_edition = fm.get("edition_format") == "news"
+    if not news_edition and not _ar_segmenterad(fm):
         return {"ok": True, "missing": [], "reason": "Legacy-format — segmentkrav gäller ej"}
 
     marker = "vad betyder det för dig"
     missing = []
 
     for i, s in enumerate(fm.get("stories", [])):
-        if s.get("segment") == "bransch":
+        if news_edition:
+            last_paragraph = (s.get("body", "") or "").strip().split("\n\n")[-1]
+            if not re.match(r"Vad betyder det för dig:\s*\S", last_paragraph):
+                missing.append(f"Artikel {i+1} ({s.get('headline', '?')[:50]})")
+        elif s.get("segment") == "bransch":
             body = (s.get("body", "") or "").lower()
             if marker not in body:
                 missing.append(f"Bransch-story {i+1} ({s.get('headline', '?')[:50]})")
@@ -640,6 +728,16 @@ def _check_se_eu_angle(issue: dict, research_stories: list[dict]) -> dict:
     3. Texten nämner Sverige, EU, svensk, europeisk
     """
     fm = issue.get("frontmatter", {})
+    if fm.get("edition_format") == "news":
+        pattern = re.compile(r"\b(?:EU|Europa|europeisk\w*|Sverige\w*|svensk\w*)\b", re.IGNORECASE)
+        for article in [fm.get("lead", {}), *fm.get("stories", [])]:
+            text = " ".join(article.get(field, "") for field in ("headline", "ingress", "body", "analysis"))
+            if pattern.search(text):
+                return {"found": True, "source": article.get("headline", "")}
+        for brief in fm.get("briefs", []):
+            if pattern.search(brief):
+                return {"found": True, "source": brief}
+        return {"found": False, "source": ""}
     stories = fm.get("stories", [])
     body = issue.get("body", "")
 
@@ -727,10 +825,13 @@ def validate(content_path: Path, research_input_path: Path,
     print(f"  SE/EU-vinkel:    {se_icon}")
     lv = result.get("lead_verktyg", {})
     kr = result.get("konsekvensrad", {})
-    print(f"  Lead = verktyg:  {'✅' if lv.get('ok') else '❌'}")
+    print(f"  Leadformat:      {'✅' if lv.get('ok') else '❌'}")
     if not lv.get("ok"):
         print(f"      ➜ {lv.get('reason', '')[:100]}")
     print(f"  Konsekvensrad:   {'✅' if kr.get('ok') else '❌'}")
+    editorial = result["news_editorial"]
+    if not editorial["ok"]:
+        print(f"  Nyhetsurval:     ❌ {editorial['reason']}")
     if not kr.get("ok"):
         print(f"      ➜ {kr.get('reason', '')[:100]}")
     high = result.get("high_issues", [])

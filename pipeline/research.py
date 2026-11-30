@@ -13,12 +13,13 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import requests
 
+from editorial import brief_only, has_evidence, repo_candidate
 from llm import llm_call
 import trafilatura
 
@@ -42,18 +43,18 @@ def extract_text(url: str) -> str:
     try:
         r = requests.get(f"{JINA_BASE}/{url}", timeout=20,
                          headers={"User-Agent": "AI-Bladet/1.0"})
-        if r.status_code == 200 and len(r.text) > 200:
-            # Rensa bort eventuell Jina-header
-            text = r.text.strip()
-            # Jina returnerar ibland en kort introduktion före innehållet
-            # Ta bort före första rubriken om texten är tillräckligt lång
-            if len(text) > MAX_TEXT_CHARS:
-                text = text[:MAX_TEXT_CHARS]
-            return text
+        if r.status_code == 200:
+            header, separator, article = r.text.partition("Markdown Content:")
+            if separator and not re.search(r"^Warning:", header, re.MULTILINE):
+                if len(article.strip()) > 200:
+                    return r.text.strip()[:MAX_TEXT_CHARS]
     except Exception as e:
         print(f"    ⚠️  Jina Reader error: {e}")
 
-    # Fallback: trafilatura
+    return extract_direct_text(url)
+
+
+def extract_direct_text(url: str) -> str:
     try:
         downloaded = trafilatura.fetch_url(url)
         if downloaded:
@@ -121,6 +122,9 @@ Briefen ska vara:
 
 Ta med belagda risker, etiska konflikter, politiska beslut och begränsningar
 bland nyckelfakta, inte bara produktfördelar. Attribuera leverantörspåståenden.
+Fånga vad som ändrats och vem det berör. För investeringar: skilj faktiskt
+spenderade pengar från prognoser, annonserade åtaganden och marknadens tolkning.
+Om källan bara innehåller en rubrik, en spärrsida eller navigering, returnera null.
 Vid uteblivet släpp: skilj presentation, åtkomst, inställt släpp och stoppad
 utveckling. Ange bara orsak om källan belägger den; annars okänd.
 Vid AGI-debatt: skilj observationer, forskartolkningar och prognoser.
@@ -163,7 +167,9 @@ Om du inte hittar något datum, sätt source_date till "okänt"."""
         clean = re.sub(r",\s*([}\]])", r"\1", clean)
         json_match = re.search(r"\{.*\}", clean, re.DOTALL)
         if json_match:
-            return json.loads(json_match.group(0))
+            brief = json.loads(json_match.group(0))
+            if has_evidence({"brief_success": True, "fact_brief": brief}):
+                return brief
     except (json.JSONDecodeError, Exception) as e:
         print(f"    ⚠️  Brief parse error: {e}", file=sys.stderr)
 
@@ -181,7 +187,8 @@ def research(input_path: Path, output_path: Path, max_stories: int = MAX_STORIES
     candidates = data["candidates"]
     print(f"🔬 Research: {len(candidates)} tillgängliga, bearbetar topp {max_stories}\n")
 
-    selected = candidates[:max_stories]
+    eligible = [candidate for candidate in candidates if not repo_candidate(candidate)]
+    selected = sorted(eligible, key=lambda c: brief_only(c, c.get("_ai_score", {})))[:max_stories]
     researched = []
 
     for i, c in enumerate(selected):
@@ -200,6 +207,11 @@ def research(input_path: Path, output_path: Path, max_stories: int = MAX_STORIES
         if fetch_result["fetch_success"]:
             print(f"    🧠 Briefing...", end=" ", flush=True)
             brief = create_brief(title, full_text, ai_score)
+            if not brief and "\nMarkdown Content:" in full_text:
+                direct_text = extract_direct_text(fetch_result["fetched_url"])
+                if len(direct_text) >= 100:
+                    full_text = direct_text
+                    brief = create_brief(title, full_text, ai_score)
             if brief:
                 print("OK ✅")
             else:
@@ -212,6 +224,15 @@ def research(input_path: Path, output_path: Path, max_stories: int = MAX_STORIES
             brief_ok = True
         else:
             brief_ok = brief is not None
+        if brief:
+            try:
+                date.fromisoformat(str(brief.get("source_date")))
+            except ValueError:
+                published = str(c.get("published") or "")[:10]
+                try:
+                    brief["source_date"] = date.fromisoformat(published).isoformat()
+                except ValueError:
+                    brief["source_date"] = "okänt"
 
         researched.append({
             "source_id": c.get("source_id", ""),

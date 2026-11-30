@@ -22,6 +22,7 @@ from typing import Optional
 
 import requests
 
+from editorial import brief_only, repo_candidate
 from llm import llm_call
 
 # ─── Config ───────────────────────────────────────────────────────────────────
@@ -56,36 +57,6 @@ RECENT_LEAD_WINDOW = 4
 RECENT_LEAD_REPEAT_THRESHOLD = 2
 RECENT_LEAD_FATIGUE_PENALTY = 12
 
-# ─── Kända labb-organisationer på HF ─────────────────────────────────────────
-
-KNOWN_HF_ORGS = [
-    "meta", "openai", "google", "microsoft", "anthropic", "nvidia", "intel",
-    "deepseek", "mistralai", "qwen", "Qwen", "QwenLM",
-    "stabilityai", "black-forest-labs", "cohere",
-    "01-ai", "THUDM", "zhipuai", "moonshotai", "ByteDance", "MiniMax",
-    "allenai", "internlm", "OpenBMB",
-    "huggingface", "facebook", "facebookresearch",
-    "apple", "ibm", "samsung",
-    "upstage", "kakaobrain", "naver",
-]
-
-# ─── Pre-filter ───────────────────────────────────────────────────────────────
-
-# Konkreta verktygs-/release-signaler — små aktörer med riktiga släpp ska INTE
-# filtreras bort. Ett verktyg från en okänd org kan vara veckans lead.
-_VERKTYG_KEYWORDS = [
-    "release", "released", "launch", "open source", "open-source",
-    "verktyg", "tool", "cli", "sdk", "api", "agent", "plugin",
-    "gguf", "instruct", "quantized", "fine-tune", "finetune",
-    "v1.", "v2.", "v3.", "1.0", "2.0", "weights",
-]
-
-
-def _ar_verktygssignal(text: str) -> bool:
-    """Signalerar texten ett konkret verktyg/modellsläpp?"""
-    return any(kw in text for kw in _VERKTYG_KEYWORDS)
-
-
 def _ar_modellrelease_signal(candidate: dict) -> bool:
     """Mekanisk upptäckt av möjliga modellsläpp inför AI-scoring."""
     text = f"{candidate.get('title', '')} {candidate.get('summary', '')}".lower()
@@ -98,17 +69,30 @@ def prioritize_scoring_candidates(candidates: list[dict], limit: int = 100) -> l
     """Reservera plats för samhällsbevakning utan att garantera publicering."""
     if limit <= 0:
         return []
-    terms = ("safety", "alignment", "unauthorized", "risk", "ethic", "regulation",
-             "policy", "legislation", "agi", "säkerhet", "etik", "politik",
-             "reglering", "delayed", "paused", "cancelled", "inställt", "försen")
-    public_interest = [c for c in candidates if any(
-        term in f"{c.get('title', '')} {c.get('summary', '')}".lower()
-        for term in terms)]
-    reserved = public_interest[:max(1, limit // 5)]
+    news_signal = re.compile(
+        r"\b(?:safety|alignment|unauthorized|risk|ethic\w*|regulation|policy|legislation|"
+        r"agi|schools?|jobs|labor|labour|workers?|investment\w*|spending|bubble|"
+        r"antitrust|copyright|lawsuit|government|senate|säkerhet|etik|politik|"
+        r"arbetsliv|skol\w*|investering\w*|bubbla\w*|reglering|delayed|paused|"
+        r"cancelled|inställt|försen\w*)\b",
+        re.IGNORECASE,
+    )
+    public_interest = [
+        c for c in candidates
+        if not brief_only(c, {})
+        and (c.get("source_id") == "google-news-ai-economy"
+             or news_signal.search(f"{c.get('title', '')} {c.get('summary', '')}"))
+    ]
+    reserved = public_interest[:max(1, limit // 3)]
     selected_ids = {id(c) for c in reserved}
-    remaining = [c for c in candidates if id(c) not in selected_ids]
-    releases = [c for c in remaining if _ar_modellrelease_signal(c)]
-    others = [c for c in remaining if not _ar_modellrelease_signal(c)]
+    remaining = sorted(
+        (c for c in candidates if id(c) not in selected_ids),
+        key=lambda c: brief_only(c, {}),
+    )
+    releases = [c for c in remaining if not brief_only(c, {}) and _ar_modellrelease_signal(c)]
+    releases = releases[:max(1, limit // 4)]
+    release_ids = {id(c) for c in releases}
+    others = [c for c in remaining if id(c) not in release_ids]
     return (reserved + releases + others)[:limit]
 
 
@@ -124,20 +108,10 @@ def pre_filter(candidates: list[dict]) -> list[dict]:
         summary = c.get("summary", "")
         text = f"{title} {summary}".lower()
 
-        # HF Models: behåll kända orgs, tillräckliga downloads ELLER konkret
-        # release-signal — små aktörer med riktiga verktygssläpp ska med.
-        if sid == "hf-models":
-            org_match = any(org.lower() in text for org in KNOWN_HF_ORGS)
-            # Kolla downloads i summary
-            dl_match = re.search(r"Downloads:\s*([\d,]+)", summary)
-            downloads = 0
-            if dl_match:
-                downloads = int(dl_match.group(1).replace(",", ""))
-
-            if not org_match and downloads < 1000 and not _ar_verktygssignal(text):
-                removed += 1
-                reasons.append(f"HF Models (okänd org, {downloads} dl): {title[:60]}")
-                continue
+        if repo_candidate(c):
+            removed += 1
+            reasons.append(f"Repo/releasenotiser: {title[:60]}")
+            continue
 
         # arXiv papers utan upvotes
         if sid in ("arxiv-cs-ai", "arxiv-cs-cl", "arxiv-cs-lg", "arxiv-cs-cv", "arxiv-stat-ml"):
@@ -174,17 +148,18 @@ def pre_filter(candidates: list[dict]) -> list[dict]:
 
 SCORE_SYSTEM_PROMPT = """Du är en AI-nyhetsredaktör. Din uppgift: bedöm och poängsätt AI-nyheter inför ett svenskt veckobrev.
 
-Målgruppen är personer som BYGGER med AI dagligen — utvecklare, produktfolk, AI-entusiaster.
+Målgruppen är en allmän svensk läsare som vill förstå hur AI påverkar människor och samhället.
 
 Varje artikel får en score baserat på:
-- Nyhetsvärde (1-10): Hur viktig är nyheten för AI-branschen?
-- Lead-potential (1-5): Skulle detta kunna vara veckans lead story?
-- Aktionabilitet (ja/nej): Skulle en person som bygger med AI dagligen ändra något
-  i sitt arbete DEN HÄR VECKAN på grund av den här nyheten? Ja → hög lead-potential.
-  Aktionabilitet är information, inte ett villkor för huvudnyhet.
-  Säkerhet, etik, politik och forskning bedöms efter betydelse och evidens,
-  på samma villkor som verktyg och modellsläpp.
-- Svensk relevans (0-3): Relevant för svenska läsare? (Svenska bolag, EU-policy, svenska forskare)
+- Nyhetsvärde (1-10): Vad har hänt och vilken betydelse har det för människor eller AI-branschen?
+- Lead-potential (1-5): Kan detta bära veckans huvudnyhet?
+- Redaktionellt format (coverage): "article" för substantiella nyheter om samhälle,
+  arbetsliv, politik, etik, säkerhet, marknad, investeringar, tunga uttalanden eller
+  betydande modellskiften. "brief" för nischverktyg, versionsuppdateringar, ren
+  benchmark, implementation och hårdvarudetaljer. Briefer får lead-potential 1.
+- Aktionabilitet (ja/nej): Leder nyheten till en konkret praktisk förändring?
+  Praktisk nytta för utvecklare ger inget företräde.
+- Svensk relevans (0-3): Relevant för svenska läsare? (Samhälle i Sverige, EU-policy, forskning)
 - Kategori: Modeller, Politik, Verktyg, Forskning, Företag, Säkerhet, Övrigt
 
 Extra prioritet för första omslaget:
@@ -227,6 +202,7 @@ Svara endast med JSON-format, ingen annan text:
       "news_value": 1-10,
       "lead_potential": 1-5,
       "actionable": true/false,
+      "coverage": "article|brief",
       "swedish_relevance": 0-3,
       "category": "Modeller|Politik|Verktyg|Forskning|Företag|Säkerhet|Övrigt",
       "model_release": true/false,
@@ -271,9 +247,11 @@ def parse_scores(response: str, batch: list[dict], start_idx: int) -> list[dict]
         for i, c in enumerate(batch):
             idx = start_idx + i
             s = by_id.get(idx, by_id.get(i, {}))
+            is_brief = brief_only(c, s)
             results.append({
                 "score": _clamp(s.get("news_value", 5), 1, 10),
-                "lead_potential": _clamp(s.get("lead_potential", 3), 1, 5),
+                "lead_potential": 1 if is_brief else _clamp(s.get("lead_potential", 3), 1, 5),
+                "coverage": "brief" if is_brief else "article",
                 "actionable": bool(s.get("actionable", False)),
                 "swedish_relevance": _clamp(s.get("swedish_relevance", 0), 0, 3),
                 "category": s.get("category", "Övrigt"),
@@ -298,7 +276,7 @@ def _clamp(val, lo, hi):
 def _default_scores(batch: list[dict], start_idx: int) -> list[dict]:
     """Default scores om API-anropet misslyckas."""
     return [
-        {"score": 5, "lead_potential": 3, "actionable": False, "swedish_relevance": 0, "category": "Övrigt", "model_release": False, "release_status": "none", "reason": "API-fallback"}
+        {"score": 5, "lead_potential": 3, "actionable": False, "swedish_relevance": 0, "category": "Övrigt", "coverage": "brief", "model_release": False, "release_status": "none", "reason": "API-fallback"}
         for _ in batch
     ]
 
@@ -355,17 +333,16 @@ def final_score(c: dict) -> float:
     """Beräkna slutgiltig viktad score med temporal decay."""
     ai = c.get("_ai_score", {})
     tier = c.get("tier", 4)
-    weight = c.get("source_weight", 10)
 
     news = ai.get("score", 5)
     lead = ai.get("lead_potential", 3)
-    actionable = ai.get("actionable", False)
     swedish = ai.get("swedish_relevance", 0)
     category = ai.get("category", "Övrigt")
     model_release = bool(ai.get("model_release", False))
     release_status = ai.get("release_status", "none")
 
-    lead_eff = lead
+    is_brief = brief_only(c, ai)
+    lead_eff = 1 if is_brief else lead
 
     # Viktning:
     # news_value (0-10) ×3
@@ -377,11 +354,14 @@ def final_score(c: dict) -> float:
     kategori_bonus = KATEGORI_BONUS.get(category, 0)
     release_bonus = (
         MODEL_RELEASE_BONUS
-        if model_release and release_status in {"released", "preview", "beta", "announced"}
+        if not is_brief and model_release and release_status in {"released", "preview", "beta", "announced"}
         else 0
     )
 
     raw = (news * 3) + (lead_eff * 2) + (swedish * 4) + tier_bonus + kategori_bonus + release_bonus
+
+    if is_brief:
+        raw *= 0.3
 
     # Temporal decay: nyare = högre, äldre = lägre
     published = c.get("published")
@@ -427,12 +407,10 @@ def score(input_path: Path, output_path: Path) -> dict:
     for c in candidates:
         c["source_weight"] = feed_map.get(c.get("source_id", ""), 10)
 
-    # Begränsa till topp 100 för AI-scoring, men reservera mekaniska
-    # modellrelease-signaler först. Annars kan en viktig release från en
-    # sekundär/signalkälla falla bort innan LLM:n ens får se den.
+    # Prioriteringen reserverar plats för brett nyhetsvärde och stora modellsläpp.
     candidates.sort(key=lambda c: (c.get("tier", 99), -c["source_weight"]))
     scoring_batch = prioritize_scoring_candidates(candidates, limit=100)
-    print(f"  🎯 Skickar {len(scoring_batch)} till DeepSeek V4 Pro för scoring\n")
+    print(f"  🎯 Skickar {len(scoring_batch)} till språkmodellen för scoring\n")
 
     # Batcha och scorea
     all_scores = []
@@ -470,7 +448,7 @@ def score(input_path: Path, output_path: Path) -> dict:
     # Default scores för resten (inte i AI-batch)
     scored_ids = {id(c) for c in scoring_batch}
     for c in (c for c in candidates if id(c) not in scored_ids):
-        c["_ai_score"] = {"score": 3, "lead_potential": 1, "actionable": False, "swedish_relevance": 0, "category": "Övrigt", "reason": "Ej i topp 100"}
+        c["_ai_score"] = {"score": 3, "lead_potential": 1, "actionable": False, "swedish_relevance": 0, "category": "Övrigt", "coverage": "brief", "reason": "Ej i topp 100"}
 
     # Beräkna editorial fatigue innan final score. Detta hindrar att samma
     # leverantör (t.ex. Grok/xAI) blir huvudspår vecka efter vecka när andra

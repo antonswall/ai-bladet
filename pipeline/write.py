@@ -19,6 +19,8 @@ from typing import Optional
 import requests
 import yaml
 
+from editorial import brief_only, has_evidence, repo_candidate
+
 try:
     from llm import llm_call
 except Exception:
@@ -34,7 +36,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 SONNET_MODEL = "anthropic/claude-sonnet-4.6"
 
 MAX_STORIES = 10            # max stories att skicka till Claude
-MAX_BRIEFS = 8              # max briefs för KORTNYTT-sektionen
+MAX_BRIEFS = 3
 MAX_INPUT_CHARS = 4000      # max tecken per story i prompten
 MIN_STORY_WORDS = 200       # måltext per story — valideringen underkänner kortare
 MAX_OUTPUT_TOKENS = 8000    # 4000 var för snålt: 5 stories à 250 svenska ord
@@ -134,10 +136,11 @@ SYSTEM_PROMPT = """Du är chefredaktör för AI-Bladet, en svensk nyhetstidning 
 
 Din röst: ledig men trovärdig — tabloid i energi, sansad i sak. Tänk DN/SvD möter tech-blogg.
 Inga uppmaningar till läsaren, ingen "i den här artikeln", inga emojis, inget marknadsföringsspråk.
-Svenska, genomgående. Varje huvudstory skrivs på 200-300 ord enligt strukturkravet (regel 10).
+Skriv på vanlig svenska för en allmän läsare. Förklara ett fackord om det behövs
+för att förstå nyheten. Utelämna PR-nummer, hashvärden och tekniska versionsdetaljer.
+Varje full artikel har minst 150 ord brödtext enligt regel 10.
 
-Läsaren använder eller bygger med AI och vill förstå både möjligheter och
-samhällskonsekvenser. Optimism utan glorifiering: oberoende journalistik,
+Läsaren vill förstå hur AI påverkar människor, arbete, kultur, politik och ekonomi. Optimism utan glorifiering: oberoende journalistik,
 inte bolagens PR. Beskriv relevanta risker utan påtvingad negativitet.
 Bevaka säkerhet, etik/filosofi, politik, reglering, arbetsliv och makt.
 Skilj dokumenterade förmågor från tolkning och prognos om AGI; autonomi,
@@ -147,22 +150,15 @@ försening, begränsad åtkomst eller inställt släpp. Ange datum, åtkomststat
  och belagd orsak; inställt släpp är inte samma sak som stoppad utveckling.
 Okända orsaker och obekräftade uppgifter ska uttryckligen märkas så.
 
-SEGMENTSTRUKTUR — varje utgåva har EXAKT dessa tre segment, i EXAKT denna ordning:
-
-1. VECKANS VERKTYG (1-3 stories, segment: "verktyg")
-   Modeller, releaser, open source-verktyg — det läsaren faktiskt bygger med.
-   Exempel: Claude/GPT/Gemini/Grok/DeepSeek/Hermes/Copilot/nya verktyg och releaser.
-   Leaden väljs oberoende av segment efter nyhetsvärde (regel 18).
-
-2. BRANSCH I KORTHET (0-4 briefs i briefs_bransch, 0-3 fulla stories med segment: "bransch")
-   Politik, reglering, säkerhet, etik, samhälle, betydande forskning och AGI-debatt.
-   Varje bransch-brief OCH bransch-story avslutas med "Vad betyder det för dig:"
-   följt av en belagd konsekvens för användare eller samhället (regel 19).
-   Osäker konsekvens får beskrivas som osäker; kräv inte utvecklarnytta.
-
-3. VÄRT ATT VETA (0-3 briefs i briefs_vart_att_veta)
-   Forskning, metod, papers. En rad per item. Bara när något faktiskt förtjänar plats.
-   Tomma veckor: utelämna listan helt — ett tomt segment är bättre än utfyllnad.
+FORMAT
+Huvudnyheten följs av fulla nyhetsartiklar i fallande nyhetsvärde. Bevaka
+samhällseffekter, branschbeslut, investeringsboom och bubbeldebatt, tongivande
+uttalanden och banbrytande modeller från stora labb. Förklara vad som faktiskt
+har förändrats. Relatera påståenden om en AI-bubbla till konkreta och attribuerade
+tecken, till exempel investeringar, intäkter och vad som förblir okänt.
+Små verktyg, rena benchmarkresultat och hårdvarudetaljer kan högst bli en kort,
+begriplig notis i Kortnytt om betydelsen går att förklara. GitHub-repon,
+modellrepon och rena releasenoter utelämnas. Kortnytt är valfritt.
 
 REDAKTIONELLA REGLER — inga undantag:
 
@@ -209,9 +205,8 @@ REDAKTIONELLA REGLER — inga undantag:
    Om de senaste 7 dagarna är nyhetsfattiga och du har för få stories:
    Skapa en "Bakgrund/Djupdykning"-sektion. Där får äldre material finnas,
    men det måste TYDLIGT märkas som bakgrund/analys — inte presenteras som nyhet.
-   Om färre än 4 stories har fyllig research (>500 tecken i brief):
-   kör ENDAST 2-3 stories + 3-5 briefs. En kort tidning är bättre än en
-   påhittad tidning. Du får ALDRIG fylla ut med fabricerat innehåll.
+   Välj färre artiklar om faktaunderlaget är tunt. Stryk en notis helt
+   om den bygger på en rubrik, saknar brödtext i källan eller inte går att belägga.
 
 9. INGRESS PER STORY (framsidan)
    Varje sekundär story ska ha en fristående ingress på 40-60 ord som besvarar:
@@ -228,8 +223,7 @@ REDAKTIONELLA REGLER — inga undantag:
       research (~40 ord). Tvinga aldrig in en svensk vinkel som inte finns;
       hoppa över del 3 hellre än att hitta på.
    Fyll inte ut med upprepning — varje mening ska bära ny information från research.
-   GÅR DET INTE ATT NÅ 150 ORD UTAN ATT HITTA PÅ: skriv en kortare artikel och
-   komplettera med en extra brief — bättre kort och korrekt än lång och osann.
+   Om faktaunderlaget inte räcker till 150 ord kan nyheten utelämnas eller bli en kort notis.
 
 11. AI-BLADETS ANALYS (endast toppstoryn)
    Toppstoryn (lead) avslutas med en kort analys på 50-70 ord, märkt "AI-Bladets analys".
@@ -292,27 +286,21 @@ REDAKTIONELLA REGLER — inga undantag:
    numret med stories från ANDRA företag/ämnen, även om de har lägre
    poäng. Ett varierat nyhetsbrev är bättre än ett som bara rapporterar
    om ett företag. Lead-artikeln får vara om det dominerande företaget
-   bara om den är överlägset viktig; annars ska sekundära starka verktygsnyheter
-   från andra leverantörer lyftas. Har xAI/Grok nyligen varit huvudrubrik flera
-   veckor i rad: välj INTE xAI/Grok som lead igen om det finns en trovärdig
-   alternativ verktygsstory, särskilt Gemini/Google, Claude/Anthropic,
-   OpenAI, open source-modeller eller utvecklarverktyg. Gemini-lanseringar
-   ska granskas aktivt och får inte drunkna bakom Grok om de är aktuella.
-   Har du bara 3-4 stories totalt i research: välj max 1 per företag.
+   bara om den är överlägset viktig. Välj annars en stark nyhet om en annan
+   organisation eller en annan samhällsfråga. Vid tunt underlag, välj max en per företag.
 
 18. NYHETSVÄRDE FÖRE KATEGORI
    Leaden är veckans viktigaste belagda nyhet, oavsett kategori.
-   Politik, säkerhet, etik och forskning får vara lead (segment: "bransch").
+   Politik, säkerhet, etik, ekonomi och samhällsviktig forskning kan bära huvudnyheten.
    En betydande säkerhetshändelse väger tyngre än en mindre produktrelease.
    När research innehåller betydande risk-/samhällsnyheter ska minst en få
    substantiellt utrymme som lead eller full artikel, inte gömmas i en notis.
    Hitta aldrig på riskmaterial för att fylla en kvot.
 
 19. "VAD BETYDER DET FÖR DIG" — OBLIGATORISK KONSEKVENSRAD
-   Varje bransch-story (segment: "bransch") avslutar sin body med ett eget
+   Varje full artikel avslutar sin body med ett eget
    stycke som börjar exakt "Vad betyder det för dig:" följt av en konkret
-   konsekvensmening för användare, berörda grupper eller samhället. Varje brief i briefs_bransch
-   avslutas med samma fras och en konsekvenssats. Raden måste vara grundad i
+   konsekvensmening för användare, berörda grupper eller samhället. Raden måste vara grundad i
    research (regel 0 och 7 gäller) — kan du inte skriva den trovärdigt,
    beskriv vad som är osäkert utan att uppfinna en praktisk konsekvens."""
 
@@ -344,7 +332,6 @@ def build_prompt(stories: list[dict], week: str, year: int,
         image = s.get("image_url", "")
         credit = s.get("image_credit", "")
 
-        actionable = s.get("actionable", s.get("ai_score", {}).get("actionable", False))
         model_release = bool(s.get("model_release", s.get("ai_score", {}).get("model_release", False)))
         release_status = s.get("release_status", s.get("ai_score", {}).get("release_status", "none"))
         # Markörer byggs utanför f-stringen — non-ASCII i f-string-uttryck
@@ -352,20 +339,24 @@ def build_prompt(stories: list[dict], week: str, year: int,
         lead_mark = "[LEAD CANDIDATE]" if lead >= 4 else ""
         if s.get("pinned"):
             lead_mark += "[REDAKTIONELL ORDER — MÅSTE MED I UTGÅVAN] " + s.get("editor_note", "")
-        aktion_mark = "[AKTIONABEL — ändrar AI-byggares vardag denna vecka]" if actionable else ""
+        is_brief = brief_only(s, s.get("ai_score", {}))
+        if is_brief:
+            lead_mark = "[BARA NOTIS — får aldrig bli huvudnyhet eller full artikel]"
         release_mark = f"[MODELLSLÄPP — status: {release_status}]" if model_release else ""
         stories_text += f"""
 ## STORY {i+1} — Score: {score} | Kategori: {category}
-{lead_mark}{aktion_mark}{release_mark}
+{lead_mark}{release_mark}
 
 Titel: {title}
 Källa: {source}
+Käll-URL: {s.get("url", "")}
+Publicerad: {b.get("source_date", "okänt")}
 Svensk vinkel: {swedish or 'Nej'}
 
 Sammanfattning: {summary}
 
 Nyckelfakta:
-{chr(10).join(f'  • {f}' for f in facts[:(30 if s.get("pinned") else 5)])}
+{chr(10).join(f'  • {f}' for f in facts[:(30 if s.get("pinned") else 8)])}
 
 Siffror:
 {chr(10).join(f'  • {n.get("value", "")} — {n.get("context", "")}' for n in numbers[:3])}
@@ -385,87 +376,66 @@ KONTEXT:
 - week: {week_num}
 - date: {date_str}
 
-RESEARCHADE ARTIKLAR (scores från DeepSeek V4 Pro):
+RESEARCHADE NYHETER:
 
 {stories_text}
 
 INSTRUKTIONER:
 
-1. Välj lead-story: veckans viktigaste verifierade nyhet, oavsett kategori.
-   Regel 18 gäller: betydande säkerhet, politik, etik eller forskning kan vara
-   lead. Modellsläpp ges inte automatiskt företräde. Segment verktyg används
-   för modeller/verktyg; bransch för samhälle, säkerhet och forskning.
+1. Välj veckans viktigaste verifierade nyhet. Använd endast underlag som får
+   bära en full artikel. Kopiera exakt dess Käll-URL till source_url.
 
-2. Välj 1-3 ytterligare verktygsstories (segment: "verktyg"). Rangordna efter
-   hur mycket de påverkar läsarens AI-vardag.
+2. Välj normalt 3–5 ytterligare fulla nyhetsartiklar. Använd egen käll-URL
+   för varje artikel och rangordna efter nyhetsvärde. Ta med en belagd
+   svensk eller europeisk vinkel. Håll rubrikerna konkreta och lockande.
 
-3. Välj 0-3 fulla bransch-stories (segment: "bransch") och 0-4 bransch-briefs
-   (briefs_bransch). Bransch omfattar även säkerhet, etik och samhällsviktig forskning.
-   ALLA avslutas med "Vad betyder det för dig:" + konsekvensmening (regel 19).
+3. Lägg vid behov till upp till 3 faktabaserade, korta notiser i briefs.
+   Research märkt BARA NOTIS kan endast användas där. Utelämna briefs helt
+   om inget har tillräckligt underlag.
 
-4. Välj 0-3 forsknings-/metodbriefs (briefs_vart_att_veta). Bara det som
-   faktiskt förtjänar plats — utelämna listan hellre än fyll ut.
+4. Skriv i svensk ledig tidningston. Ange vem som har rapporterat eller
+   sagt det när källan själv är del av nyheten.
 
-5. Skriv i svensk ledig tidningston. Faktabaserat - hitta inte på något som inte finns i research.
-
-6. OUTPUT - exakt detta format, inget annat före eller efter.
-   OBS: För flerradiga fält (analysis, body) använd YAML literal block scalar (|).
-   För enradiga fält använd double-quoted strings ("...").
+5. Svara med exakt nedanstående format. Utelämna segmentfält. Använd
+   YAML literal block scalar (|) för analysis och body, och citera
+   enradiga textfält med dubbla citattecken.
 
 ---
 year: {year}
 week: {week_num:02d}
 date: {date_str}
+edition_format: news
 title: "Redaktionell rubrik för HELA utgåvan (max 70 tecken)"
 summary: "En mening som säljer veckan (max 140 tecken)"
 lead:
   kicker: "Den valda nyhetens kategori, exempelvis Säkerhet eller Politik"
-  segment: "verktyg eller bransch — välj efter nyhetens faktiska kategori"
+  source_url: "Exakt Käll-URL för huvudnyheten"
   headline: "Veckans viktigaste nyhet, oavsett kategori"
   ingress: "2-3 meningar som säljer storyn"
   analysis: |
-    AI-Bladets analys: 50-70 ord som kontextualiserar toppstoryn, grundad i research (regel 11).
+    50–70 ord som sätter nyheten i sammanhang, grundat i research (regel 11).
     OBS: indentera med 4 mellanslag. Blankrader mellan stycken ska vara HELT tomma.
   image: "Klistra in Bild-URL:en EXAKT från den valda lead-storyn. Utelämna raden helt om storyn saknar bild."
   credit: "Klistra in Byline EXAKT från den valda lead-storyn (t.ex. 'Foto · X / CC BY 2.0'). Utelämna om bild saknas."
 stories:
-  - segment: "verktyg"
-    kicker: "KATEGORI (Modeller eller Verktyg för segment verktyg)"
-    headline: "Rubrik - gärna fyndig/säljande, men 100% förankrad i research (regel 7 + 13)"
-    ingress: "40-60 ord: vad hände + varför det spelar roll. Egen formulering, INTE de första meningarna av body."
-    image: "Klistra in Bild-URL:en EXAKT från den valda storyn. Utelämna raden helt om storyn saknar bild."
-    credit: "Klistra in Byline EXAKT från den valda storyn. Utelämna om bild saknas."
-    # quote ska vara ett block med text + speaker, ordagrant från research (regel 14):
-    #   quote:
-    #     text: "Citatet, troget översatt till svenska om originalet är engelskt"
-    #     speaker: "Exakt talare ur research, t.ex. OpenAI (aldrig en påhittad person)"
+  - kicker: "Nyhetens kategori, exempelvis Ekonomi, Samhälle, Politik, Kultur eller Modeller"
+    source_url: "Exakt Käll-URL för artikeln"
+    headline: "En konkret rubrik som berättar vad som står på spel"
+    ingress: "40–60 ord om vad som hänt och varför det spelar roll"
+    image: "Exakt Bild-URL för artikeln. Utelämna om bild saknas."
+    credit: "Exakt Byline till bilden. Utelämna om bild saknas."
     body: |
-      Första stycket - vad hände, fakta och detaljer (~80 ord). Indentera med 6 mellanslag.
+      Vad hände, vem säger vad och varför spelar det roll? Beskriv nyheten med belagda fakta i flera stycken.
 
-      Andra stycket - varför det spelar roll, kontext (~100 ord). Blankrad mellan stycken.
-
-      Tredje stycket - Sverige/EU-vinkel ENDAST om research stöder det (~50 ord).
-  - segment: "bransch"
-    kicker: "KATEGORI (Politik, Företag, Säkerhet, Sverige)"
-    headline: "Bransch-story — upprepa blocket för betydande samhällsnyheter, högst tre"
-    ingress: "40-60 ord"
-    body: |
-      Vad hände + kontext enligt regel 10.
-
-      Vad betyder det för dig: belagd samhälls-/användarkonsekvens eller tydlig osäkerhet (regel 19). Sista stycket.
-briefs_bransch:
-  - "Branschnotis 2-4 meningar. Vad betyder det för dig: belagd konsekvens för användare eller samhället."
-  - "Ännu en branschnotis. Vad betyder det för dig: konsekvensen."
-briefs_vart_att_veta:
-  - "Forsknings-/metodnotis, en rad. Utelämna hela listan om inget förtjänar plats."
+      Vad betyder det för dig: Sista stycket ger en belagd konsekvens eller beskriver en verklig osäkerhet.
+briefs:
+  - "Kort nyhetsnotis på vanlig svenska. Utelämna hela listan om inget förtjänar plats."
 categories: [Kategori1, Kategori2]
 sources: {len(stories)}
 ---
 
-Segmentordningen i stories-listan: ALLA verktygsstories först, sedan
-bransch-stories (högst tre). Varje stories.body skrivs på 200-300 ord enligt strukturen i
-regel 10 (vad hände / varför det spelar roll / Sverige-EU där relevant).
-lead.ingress + varje story.ingress hålls korta (2-3 meningar resp. 40-60 ord)."""
+Varje stories.body har minst 150 ord enligt regel 10. Håll lead.ingress till 2–3
+meningar och story.ingress till 40–60 ord. Endast YAML-frontmatter behövs."""
 
     return prompt
 
@@ -474,7 +444,7 @@ lead.ingress + varje story.ingress hålls korta (2-3 meningar resp. 40-60 ord)."
 
 
 _PLACEHOLDER_BRIEF = re.compile(
-    r"(segmentet utelämnas|utelämnas (därför|i sin helhet)|tomt segment|inga (bransch)?nyheter (om|finns)|finns (inga|ingen) .{0,40}i veckans research)",
+    r"(saknar brödtext|kunde inte (hämta|extrahera) (fulltext|text)|segmentet utelämnas|utelämnas (därför|i sin helhet)|tomt segment|inga (bransch)?nyheter (om|finns)|finns (inga|ingen) .{0,40}i veckans research)",
     re.IGNORECASE,
 )
 
@@ -546,21 +516,14 @@ def write_issue(input_path: Path, output_path: Path, feedback: str = "") -> dict
     attempt = " (rättning)" if feedback else ""
     print(f"✍️  Skriver AI-Bladet v.{week} med Claude Sonnet 4.6{attempt}\n")
 
-    # Rensa titlar (ta bort body-konkatinering)
-    for s in stories:
-        t = s.get("title", "")
-        # Klipp vid lowercase→UPPERCASE boundary om titeln är för lång
-        words = re.split(r"(?<=[a-z])(?=[A-Z])", t, maxsplit=1)
-        if len(words) > 1 and len(words[0]) < 100:
-            s["_clean_title"] = words[0].strip()
-        else:
-            s["_clean_title"] = t[:100].strip()
-
-    # Extrahera år från veckosträng
     year = int(week.split("-")[0]) if "-" in week else 2026
-
-    # Bygg prompt
-    top_stories = stories[:MAX_STORIES]
+    usable = [story for story in stories if has_evidence(story) and not repo_candidate(story)]
+    articles = [story for story in usable if not brief_only(story, story.get("ai_score", {}))]
+    notes = [story for story in usable if brief_only(story, story.get("ai_score", {}))]
+    top_stories = (articles + notes[:MAX_BRIEFS])[:MAX_STORIES]
+    if not articles:
+        print("❌ Ingen huvudnyhet med verifierbart underlag")
+        return {"success": False, "error": "Inget verifierbart nyhetsunderlag"}
     prompt = build_prompt(top_stories, week, year, "")
 
     # Om feedback finns — lägg till som extra instruktion
@@ -585,6 +548,8 @@ def write_issue(input_path: Path, output_path: Path, feedback: str = "") -> dict
     # Verifiera och rensa
     try:
         output = parse_sonnet_output(response)
+        if not re.search(r"^edition_format:\s*news\s*$", output, re.MULTILINE):
+            raise ValueError("Saknar edition_format: news")
     except ValueError as e:
         print(f"\n❌ Parse-fel: {e}")
         print(f"\nRådata från Sonnet (första 500 tecken):\n{response[:500]}")

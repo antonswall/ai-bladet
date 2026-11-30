@@ -165,6 +165,10 @@ lines = []
 if dup.get('duplicate'):
     lines.append(f'DUBBLETT: {dup.get(\"reason\",\"\")}')
 
+editorial = d.get('validation',{}).get('news_editorial',{})
+if not editorial.get('ok', True):
+    lines.append('NYHETSURVAL: ' + editorial.get('reason', ''))
+
 # Lägg till SE/EU fail
 if not d.get('validation',{}).get('se_eu_angle',{}).get('found'):
     lines.append('SE/EU-VINKEL SAKNAS: Minst en story måste ha svensk eller EU-vinkel.')

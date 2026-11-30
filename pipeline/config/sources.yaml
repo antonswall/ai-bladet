@@ -102,6 +102,7 @@ feeds:
 
   # -- Hugging Face API (JSON) --
   - id: hf-models
+    enabled: false
     tier: 1
     type: json_api
     url: "https://huggingface.co/api/models"
@@ -122,6 +123,7 @@ feeds:
 
   # -- GitHub releases (Atom) --
   - id: github-llama
+    enabled: false
     tier: 1
     type: rss
     url: "https://github.com/ggml-org/llama.cpp/releases.atom"
@@ -129,6 +131,7 @@ feeds:
     weight: 10
 
   - id: github-transformers
+    enabled: false
     tier: 1
     type: rss
     url: "https://github.com/huggingface/transformers/releases.atom"
@@ -136,6 +139,7 @@ feeds:
     weight: 8
 
   - id: github-vllm
+    enabled: false
     tier: 1
     type: rss
     url: "https://github.com/vllm-project/vllm/releases.atom"
@@ -143,6 +147,7 @@ feeds:
     weight: 8
 
   - id: github-comfyui
+    enabled: false
     tier: 1
     type: rss
     url: "https://github.com/comfyanonymous/ComfyUI/releases.atom"
@@ -150,6 +155,7 @@ feeds:
     weight: 6
 
   - id: github-langchain
+    enabled: false
     tier: 1
     type: rss
     url: "https://github.com/langchain-ai/langchain/releases.atom"
@@ -158,6 +164,7 @@ feeds:
 
   # -- GitHub trending (RSS proxy) --
   - id: github-trending-daily
+    enabled: false
     tier: 1
     type: rss
     url: "https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml"
@@ -219,6 +226,13 @@ feeds:
     label: "The Register AI/ML"
     weight: 10
 
+  - id: guardian-ai
+    tier: 2
+    type: rss
+    url: "https://www.theguardian.com/technology/artificialintelligenceai/rss"
+    label: "The Guardian AI"
+    weight: 20
+
   # -- Kuraterade experter --
   - id: simon-willison
     tier: 2
@@ -261,6 +275,7 @@ feeds:
     weight: 20
 
   - id: model-releases-open
+    enabled: false
     tier: 3
     type: rss
     url: "https://news.google.com/rss/search?q=%28open+weights+OR+open+source%29+%28model+release+OR+model+launch%29+when:7d&hl=en-US&gl=US&ceid=US:en"
@@ -313,6 +328,13 @@ feeds:
     url: "https://news.google.com/rss/search?q=%22artificial+intelligence%22+when:7d&hl=en-US&gl=US&ceid=US:en"
     label: "Google News AI (EN)"
     weight: 10
+
+  - id: google-news-ai-economy
+    tier: 3
+    type: rss
+    url: "https://news.google.com/rss/search?q=%28%22AI+bubble%22+OR+%22AI+spending%22+OR+%22AI+investment%22+OR+%22AI+data+center%22%29+when:7d&hl=en-US&gl=US&ceid=US:en"
+    label: "AI-ekonomi och investeringar"
+    weight: 21
 
   - id: google-news-sv
     tier: 4
