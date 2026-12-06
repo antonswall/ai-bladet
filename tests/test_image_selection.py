@@ -38,6 +38,7 @@ def test_branded_lead_uses_openverse_and_clean_og_credits_the_article(tmp_path, 
 
 def test_excerpt_keeps_query_parameters_for_overlay_check():
     assert images.find_image_in_text(f"Bild: {BRANDED}") == BRANDED
+    assert images.find_image_in_text(f"{CLEAN} ![Bild]({BRANDED})") == BRANDED
 
 
 def test_image_redirect_to_overlay_is_rejected(monkeypatch):

@@ -106,8 +106,11 @@ def find_image_in_text(text: str) -> str | None:
     """Hitta bild-URL i markdown-text (full_text_excerpt)."""
     if not text:
         return None
-    match = re.search(r"https?://[^\s)<>]+?\.(?:jpe?g|png|webp|gif)"
-                      r"(?:[?#][^\s)<>]*)?(?=$|[\s)<>])", text, re.IGNORECASE)
+    image_url = r"https?://[^\s)<>]+?\.(?:jpe?g|png|webp|gif)(?:[?#][^\s)<>]*)?"
+    markdown = re.search(rf"!\[[^\]\n]*\]\(({image_url})\)", text, re.IGNORECASE)
+    if markdown:
+        return markdown.group(1)
+    match = re.search(rf"{image_url}(?=$|[\s)<>])", text, re.IGNORECASE)
     return match.group(0) if match else None
 
 
