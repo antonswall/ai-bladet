@@ -17,7 +17,11 @@ class RetryFeedbackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path.home() / ".hermes/cache/scratch") as folder:
             report = Path(folder) / "validation.json"
             report.write_text(json.dumps({"validation": {
-                "issues": [], "duplication": {"duplicate": False},
+                "issues": [
+                    {"severity": "medium", "claim": f"Mindre fel {i}"} for i in range(9)
+                ] + [{"severity": "high", "location": "article 4",
+                      "claim": "SAKNAR STÖD", "problem": "Fel källa"}],
+                "duplication": {"duplicate": False},
                 "se_eu_angle": {"found": True},
                 "word_counts": {"all_ok": False, "stories": [
                     {"headline": "För kort modellartikel", "words": 140, "min": 150, "ok": False}
@@ -29,3 +33,5 @@ class RetryFeedbackTests(unittest.TestCase):
             self.assertIn("För kort modellartikel", result.stdout)
             self.assertIn("140", result.stdout)
             self.assertIn("150", result.stdout)
+            self.assertIn("[HIGH] article 4: SAKNAR STÖD", result.stdout)
+            self.assertIn("Stryk", result.stdout)

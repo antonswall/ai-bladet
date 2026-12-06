@@ -1,5 +1,10 @@
 # AI-Bladet — Loggbok
 
+## 2026-12-06 — [lutra] V49: källbunden skrivning och validering
+- Söndagskörningen föll tre gånger med 0 % och HIGH-flaggor. Skrivsteget kunde blanda briefar. Valideringen läste bara de första tio researchposterna och kapade dessutom promptens research vid 18 000 tecken.
+- Skrivsteget instrueras att hålla varje artikel inom sin brief. Faktakollen får de publicerade artiklarnas briefar via käll-URL. Retry får samtliga flaggor och föregående utkast.
+- Omkörningen återupptar från v49:s befintliga research och bilder med OpenRouter av. Original och backup finns i `pipeline/output/v49-recovery-20261206-123417/`.
+
 ## 2026-11-30 — [lutra] V48 omskriven med bredare nyhetsurval
 - Poängsättning, källor, research och skrivning prioriterar samhället, ekonomin, politiken och betydande modellnyheter. Repon filtreras bort, nischstoff får högst en notis och källor utan faktaunderlag går inte till skrivsteget. Nya nummer använder sajtens befintliga format utan segment.
 - V48 fick huvudnyheten ”Vem ska betala för AI-boomen?” och fyra fulla artiklar om Tidal, Character.AI, AcadeMedia och Nvidia. Originalutgåvan, ljudet och memet finns under `pipeline/output/redo-2026-48/backup.sc6JFz/`.

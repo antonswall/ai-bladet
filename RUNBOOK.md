@@ -31,6 +31,10 @@ SKIP_GIT_PUSH=1 bash ~/ai-bladet/pipeline/run_weekly.sh
 
 # Skarp körning (samma som cron gör):
 bash ~/ai-bladet/pipeline/run_weekly.sh
+
+# Om veckans insamling, research och bilder är klara: skriv om och validera,
+# publicera sedan som vanligt vid PASS.
+AI_BLADET_ALLOW_OPENROUTER=0 bash ~/ai-bladet/pipeline/run_weekly.sh --resume-from-write
 ```
 ⚠️ Skriver över `content/ÅÅÅÅ-VV.md` för innevarande vecka (write.py regenererar).
 Vill du behålla en handtrimmad utgåva: ta en kopia först.

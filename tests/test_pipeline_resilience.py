@@ -147,7 +147,7 @@ class AudioDistributionTests(unittest.TestCase):
 class RunnerControlFlowTests(unittest.TestCase):
     def test_validation_failure_is_captured_despite_errexit(self):
         runner = (PIPELINE / "run_weekly.sh").read_text()
-        self.assertIn("if python validate.py; then", runner)
+        self.assertIn('if python validate.py --content "$ISSUE_FILE" --research "$RESEARCH_FILE"; then', runner)
 
     def test_failed_run_can_reuse_current_candidates(self):
         runner = (PIPELINE / "run_weekly.sh").read_text()

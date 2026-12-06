@@ -27,11 +27,15 @@ echo "📡 Pipeline startar..."
 cd "$PIPELINE_DIR"
 
 # Source env
+openrouter_override=${AI_BLADET_ALLOW_OPENROUTER-}
 if [ -f "$HOME/.hermes/.env" ]; then
     export $(grep -v '^#' "$HOME/.hermes/.env" | xargs)
 fi
 if [ -f "$PROJECT_DIR/.env" ]; then
     export $(grep -v '^#' "$PROJECT_DIR/.env" | xargs)
+fi
+if [ -n "$openrouter_override" ]; then
+    export AI_BLADET_ALLOW_OPENROUTER="$openrouter_override"
 fi
 
 # ── Preflight: faila TIDIGT och TYDLIGT (till Telegram) om miljön saknar något ──
@@ -91,20 +95,31 @@ fi
 # ett senare steg eller cronens timeout stoppade körningen.
 WEEK_STEM=$(python -c "from datetime import date; y,w,_=date.today().isocalendar(); print(f'{y}-{w:02d}')")
 CANDIDATE_FILE="$PIPELINE_DIR/output/candidates/$WEEK_STEM.json"
+RESEARCH_FILE="$PIPELINE_DIR/output/images/$WEEK_STEM.json"
+ISSUE_FILE="$PROJECT_DIR/content/$WEEK_STEM.md"
+WEEK="$PIPELINE_DIR/output/validated/$WEEK_STEM.json"
 CANDIDATE_COUNT=0
 if [ -f "$CANDIDATE_FILE" ]; then
     CANDIDATE_COUNT=$(python -c "import json; print(len(json.load(open('$CANDIDATE_FILE')).get('candidates', [])))" 2>/dev/null || echo 0)
 fi
-if [ "$CANDIDATE_COUNT" -gt 0 ]; then
-    echo "♻️  Återupptar från sparade kandidater: $CANDIDATE_FILE ($CANDIDATE_COUNT st)"
+if [ "${1:-}" = "--resume-from-write" ]; then
+    if [ "$CANDIDATE_COUNT" -eq 0 ] || [ ! -s "$RESEARCH_FILE" ]; then
+        echo "❌ Återupptagning kräver sparade kandidater och research för $WEEK_STEM"
+        exit 1
+    fi
+    echo "♻️  Återupptar skrivning för $WEEK_STEM från $RESEARCH_FILE"
 else
-    python collect.py || { echo "❌ collect failade"; exit 1; }
+    if [ "$CANDIDATE_COUNT" -gt 0 ]; then
+        echo "♻️  Återupptar från sparade kandidater: $CANDIDATE_FILE ($CANDIDATE_COUNT st)"
+    else
+        python collect.py || { echo "❌ collect failade"; exit 1; }
+    fi
+    python dedup.py || { echo "❌ dedup failade"; exit 1; }
+    python score.py || { echo "❌ score failade"; exit 1; }
+    python research.py --limit 15 || { echo "❌ research failade"; exit 1; }
+    python images.py || { echo "❌ images failade"; exit 1; }
 fi
-python dedup.py || { echo "❌ dedup failade"; exit 1; }
-python score.py || { echo "❌ score failade"; exit 1; }
-python research.py --limit 15 || { echo "❌ research failade"; exit 1; }
-python images.py || { echo "❌ images failade"; exit 1; }
-python write.py || { echo "❌ write failade"; exit 1; }
+python write.py "$RESEARCH_FILE" --output "$ISSUE_FILE" || { echo "❌ write failade"; exit 1; }
 
 echo "✅ Pipeline klar"
 
@@ -121,16 +136,14 @@ while [ "$ATTEMPT" -lt "$MAX_RETRIES" ]; do
     echo ""
     echo "  ── Försök $ATTEMPT/$MAX_RETRIES ──"
 
-    if python validate.py; then
+    if python validate.py --content "$ISSUE_FILE" --research "$RESEARCH_FILE"; then
         VALIDATE_EXIT=0
     else
         VALIDATE_EXIT=$?
     fi
 
     # Hämta resultat
-    WEEK=$(ls -t "$PIPELINE_DIR/output/validated/"*.json 2>/dev/null | head -1)
     if [ -f "$WEEK" ]; then
-        WEEK_STEM=$(basename "$WEEK" .json)
         WEEK_NUM=$(python3 -c "import json; d=json.load(open('$WEEK')); print(d['frontmatter'].get('week','?'))" 2>/dev/null || echo "?")
         PASS_RATE=$(python3 -c "import json; d=json.load(open('$WEEK')); print(f\"{d['meta']['pass_rate']*100:.0f}%\")" 2>/dev/null || echo "?")
         ISSUE_COUNT=$(python3 -c "import json; d=json.load(open('$WEEK')); print(d['meta']['issue_count'])" 2>/dev/null || echo "?")
@@ -182,13 +195,14 @@ for story in d.get('validation',{}).get('word_counts',{}).get('stories',[]):
     if not story.get('ok', True):
         lines.append(f'FÖR KORT: {story.get(\"headline\",\"?\")} har {story.get(\"words\",0)} ord; minst {story.get(\"min\",150)} krävs i body. Utöka med belagda fakta ur research, inte utfyllnad.')
 
-# Lägg till high/medium issues
-for i in issues:
-    sev = i.get('severity','')
-    if sev in ('high','medium'):
-        lines.append(f'[{sev.upper()}] {i.get(\"location\",\"?\")}: {i.get(\"claim\",\"\")}\n  Problem: {i.get(\"problem\",\"\")}')
+for severity in ('high', 'medium', 'low'):
+    for i in issues:
+        if i.get('severity') == severity and i.get('supported') is not True:
+            lines.append(f'[{severity.upper()}] {i.get(\"location\",\"?\")}: {i.get(\"claim\",\"\")}\n  Problem: {i.get(\"problem\",\"\")}')
 
-print(chr(10).join(lines[:8]))
+if issues:
+    lines.append('Stryk påståenden utan stöd i den egna briefen. Byt ut artikeln om själva nyheten saknar stöd.')
+print(chr(10).join(lines))
 " 2>/dev/null)
     else
         FEEDBACK="Validering returnerade inget resultat. Kontrollera pipeline-output."
@@ -202,7 +216,8 @@ print(chr(10).join(lines[:8]))
     if [ "$ATTEMPT" -lt "$MAX_RETRIES" ]; then
         echo ""
         echo "  🔄 Retry: skickar feedback till Sonnet..."
-        python write.py --feedback "$FEEDBACK" || { echo "❌ write.py failade under retry"; break; }
+        python write.py "$RESEARCH_FILE" --output "$ISSUE_FILE" --feedback "$FEEDBACK" \
+            || { echo "❌ write.py failade under retry"; break; }
     fi
 done
 

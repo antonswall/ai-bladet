@@ -28,7 +28,7 @@ from urllib.parse import urlparse, urlunparse
 
 import requests
 
-from editorial import TECHNICAL_HEADLINE, brief_only, has_evidence
+from editorial import TECHNICAL_HEADLINE, brief_only, has_evidence, repo_candidate
 from llm import llm_call
 import yaml
 
@@ -208,11 +208,23 @@ def validate_issue(issue: dict, research_stories: list[dict],
     if news_edition:
         news_editorial, used_research = _check_news_editorial(issue, research_stories)
 
+    # Korta notiser i det befintliga formatet har ingen egen käll-URL.
+    alla_briefs = (fm.get("briefs", []) +
+                   fm.get("briefs_bransch", []) +
+                   fm.get("briefs_vart_att_veta", []))
+    factual_research = used_research
+    if news_edition and alla_briefs:
+        used_urls = {story.get("url") for story in used_research}
+        factual_research = used_research + [
+            story for story in research_stories
+            if story.get("url") not in used_urls and has_evidence(story) and not repo_candidate(story)
+        ]
+
     # Bygg research context — inkludera summary, nyckelfakta OCH siffror
     research_parts = []
-    for i, s in enumerate(research_stories):
-        b = s.get("fact_brief", {})
-        summary = b.get("summary", "")[:500]
+    for i, s in enumerate(factual_research):
+        b = s.get("fact_brief") or {}
+        summary = b.get("summary", "")
         facts = b.get("key_facts", [])
         numbers = b.get("numbers", [])
         sources = s.get("sources", [])  # alternativa käll-URLs
@@ -226,21 +238,23 @@ def validate_issue(issue: dict, research_stories: list[dict],
 
         if b.get("source_date"):
             parts.append(f"Publicerad: {b['source_date']}")
+        if b.get("swedish_angle"):
+            parts.append(f"Svensk vinkel: {b['swedish_angle']}")
 
         if facts:
             parts.append("Nyckelfakta:")
-            parts.extend(f"  • {f}" for f in facts[:(30 if s.get("pinned") else 8)])
+            parts.extend(f"  • {f}" for f in facts)
 
         if numbers:
             parts.append("Siffror:")
             parts.extend(
                 f"  • {n.get('value', '')} — {n.get('context', '')}"
-                for n in numbers[:8]
+                for n in numbers
             )
 
         if b.get("quotes"):
             parts.append("Citat:")
-            parts.extend(f"  • {q.get('text', '')} — {q.get('speaker', '')}" for q in b["quotes"][:2])
+            parts.extend(f"  • {q.get('text', '')} — {q.get('speaker', '')}" for q in b["quotes"])
 
         if sources:
             parts.append("Fler källor:")
@@ -250,6 +264,8 @@ def validate_issue(issue: dict, research_stories: list[dict],
         research_parts.append("\n".join(parts))
 
     research_ctx = "\n\n".join(research_parts)
+    if not news_edition:
+        research_ctx = research_ctx[:18000]
 
     # Extrahera text per story från utgåvan
     story_sections = []
@@ -261,6 +277,8 @@ def validate_issue(issue: dict, research_stories: list[dict],
             body_text = s.get("body", "")
             if headline or body_text or ingress:
                 section = f"RUBRIK: {headline}"
+                if news_edition:
+                    section += f"\nKÄLL-URL: {s.get('source_url', '')}"
                 if ingress:
                     section += f"\nINGRESS: {ingress}"
                 section += f"\nTEXT: {body_text}"
@@ -272,13 +290,10 @@ def validate_issue(issue: dict, research_stories: list[dict],
     # Lead
     lead = fm.get("lead", {})
     lead_text = lead.get("headline", "") + " " + lead.get("ingress", "")
+    if news_edition:
+        lead_text += f"\nKÄLL-URL: {lead.get('source_url', '')}"
     if lead.get("analysis"):
         lead_text += " [AI-BLADETS ANALYS] " + lead.get("analysis", "")
-
-    # Alla brief-listor: legacy briefs + segmenterade (bransch / värt att veta)
-    alla_briefs = (fm.get("briefs", []) +
-                   fm.get("briefs_bransch", []) +
-                   fm.get("briefs_vart_att_veta", []))
 
     # Bygg prompt
     claims_text = "LEAD:\n" + lead_text + "\n\n"
@@ -296,12 +311,17 @@ def validate_issue(issue: dict, research_stories: list[dict],
         editorial_instruction = (
             "8. HUVUDNYHET OCH FULLA ARTIKLAR: Sätt high om vinkeln främst är "
             "ett repo, releasenotiser, ett nischverktyg, ren benchmark eller hårdvarudetalj. "
-            "Sätt high för en notis som bara bygger på en rubrik eller saknar källstöd."
+            "Sätt high för en notis som bara bygger på en rubrik eller saknar källstöd.\n"
+            "9. Matcha huvudnyheten och varje artikel till sin egen brief via KÄLL-URL. "
+            "Kontrollera fakta mot den briefen, även om andra briefar berör samma aktör. "
+            "Kontrollera titel och summary mot briefarna till de publicerade nyheter de återger. "
+            "Notiser saknar käll-URL i publiceringsformatet. Matcha varje notis efter innehåll "
+            "mot en enskild brief och flagga om sakuppgifterna saknar stöd där."
         )
     prompt = f"""Verifiera AI-nyhetsartikeln nedan mot de underliggande research-briefsen.
 
 RESEARCH (faktabaser):
-{research_ctx[:18000]}
+{research_ctx}
 
 UTGÅVA ATT VERIFIERA (utgåvedatum {fm.get("date", "")}):
 {claims_text}
@@ -804,7 +824,9 @@ def validate(content_path: Path, research_input_path: Path,
     # Läs research
     with open(research_input_path) as f:
         research_data = json.load(f)
-    research_stories = research_data.get("stories", [])[:10]
+    research_stories = research_data.get("stories", [])
+    if issue["frontmatter"].get("edition_format") != "news":
+        research_stories = research_stories[:10]
 
     # Kör validering, inklusive hård gate mot föregående utgåvas lead.
     fm = issue["frontmatter"]

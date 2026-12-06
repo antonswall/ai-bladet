@@ -322,7 +322,7 @@ def build_prompt(stories: list[dict], week: str, year: int,
         title = s.get("title", "Untitled")
         score = s.get("score", 0)
         category = s.get("category", "Övrigt")
-        summary = b.get("summary", "")[:300]
+        summary = b.get("summary", "")
         facts = b.get("key_facts", [])
         numbers = b.get("numbers", [])
         quotes = b.get("quotes", [])
@@ -356,13 +356,13 @@ Svensk vinkel: {swedish or 'Nej'}
 Sammanfattning: {summary}
 
 Nyckelfakta:
-{chr(10).join(f'  • {f}' for f in facts[:(30 if s.get("pinned") else 8)])}
+{chr(10).join(f'  • {f}' for f in facts)}
 
 Siffror:
-{chr(10).join(f'  • {n.get("value", "")} — {n.get("context", "")}' for n in numbers[:3])}
+{chr(10).join(f'  • {n.get("value", "")} — {n.get("context", "")}' for n in numbers)}
 
 Citat:
-{chr(10).join(f'  "{q.get("text", "")}" — {q.get("speaker", "")}' for q in quotes[:2])}
+{chr(10).join(f'  "{q.get("text", "")}" — {q.get("speaker", "")}' for q in quotes)}
 
 Bild (kopiera URL:en EXAKT om du väljer denna story): {image if image else 'Ingen bild'}
 Byline (kopiera EXAKT till credit-fältet): {credit if credit else 'Ingen'}
@@ -382,12 +382,23 @@ RESEARCHADE NYHETER:
 
 INSTRUKTIONER:
 
+0. Läs varje STORY som ett separat underlag. Använd bara artikelns egen brief
+   för rubrik, ingress, brödtext, analys och konsekvensrad: sammanfattning,
+   nyckelfakta, siffror och citat i samma block som vald Käll-URL. Källtiteln
+   identifierar källan; den räcker inte som belägg. Låna aldrig detaljer från
+   en annan brief, även om samma person eller bolag förekommer där. Stryk
+   påståenden utan stöd, och välj en annan nyhet om underlaget blir för tunt.
+   Varje notis ska också bygga på en enda brief. Titel och summary får bara
+   sammanfatta redan belagda påståenden i det färdiga numret.
+
 1. Välj veckans viktigaste verifierade nyhet. Använd endast underlag som får
    bära en full artikel. Kopiera exakt dess Käll-URL till source_url.
 
 2. Välj normalt 3–5 ytterligare fulla nyhetsartiklar. Använd egen käll-URL
    för varje artikel och rangordna efter nyhetsvärde. Ta med en belagd
-   svensk eller europeisk vinkel. Håll rubrikerna konkreta och lockande.
+   svensk eller europeisk vinkel. Skriv ut kopplingen i nyhetstexten
+   (t.ex. att en brittisk händelse äger rum i Europa). Använd bara den
+   geografiska räckvidd som stöds. Håll rubrikerna konkreta och lockande.
 
 3. Lägg vid behov till upp till 3 faktabaserade, korta notiser i briefs.
    Research märkt BARA NOTIS kan endast användas där. Utelämna briefs helt
@@ -529,7 +540,14 @@ def write_issue(input_path: Path, output_path: Path, feedback: str = "") -> dict
     # Om feedback finns — lägg till som extra instruktion
     if feedback:
         prompt += f"\n\n⚠️  TIDIGARE VALIDERINGSFEL ATT ÅTGÄRDA:\n{feedback}\n"
-        prompt += "Skriv om utgåvan och åtgärda dessa specifika fel. Behåll allt annat som är korrekt."
+        if output_path.is_file():
+            draft = output_path.read_text(encoding="utf-8")
+            prompt += f"\nTIDIGARE UTKAST (endast för att lokalisera felen):\n{draft}\n"
+        prompt += (
+            "Stryk varje flaggat påstående som inte har direkt stöd i artikelns egen brief. "
+            "En omformulering räcker inte. Byt ut hela artikeln om dess vinkel saknar stöd. "
+            "Kontrollera även titel och summary efter ändringarna. Åtgärda övriga valideringsfel."
+        )
 
     must = [(s.get("title", ""), s.get("must_mention", [])) for s in top_stories if s.get("pinned")]
     if must:
