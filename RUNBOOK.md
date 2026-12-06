@@ -47,10 +47,9 @@ Vill du behålla en handtrimmad utgåva: ta en kopia först.
 - **Du gör:** läs senaste filen i `pipeline/output/validated/` (fält `validation.issues`,
   `pass_rate`). Rätta `content/-filen` för hand, eller kör om. Vanliga orsaker:
   hallucinerad siffra/citat, saknad SE/EU-vinkel, dubblett lead↔sektion.
-- **Publicera manuellt efter fix:**
+- **Validera det redigerade utkastet för innevarande ISO-vecka och publicera vid PASS:**
   ```bash
-  cd ~/ai-bladet && node build.js && git add -A \
-    && git commit -m "Vecka NN — manuell fix" && git push origin main
+  AI_BLADET_ALLOW_OPENROUTER=0 bash ~/ai-bladet/pipeline/run_weekly.sh --resume-from-validation
   ```
 
 ### 2. Claude/Sonnet (OpenRouter) nere

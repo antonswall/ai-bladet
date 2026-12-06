@@ -4,6 +4,8 @@
 - Söndagskörningen föll tre gånger med 0 % och HIGH-flaggor. Skrivsteget kunde blanda briefar. Valideringen läste bara de första tio researchposterna och kapade dessutom promptens research vid 18 000 tecken.
 - Skrivsteget instrueras att hålla varje artikel inom sin brief. Faktakollen får de publicerade artiklarnas briefar via käll-URL. Retry får samtliga flaggor och föregående utkast.
 - Omkörningen återupptar från v49:s befintliga research och bilder med OpenRouter av. Original och backup finns i `pipeline/output/v49-recovery-20261206-123417/`.
+- RED→GREEN för tre regressioner. 96 Python-tester, fyra deltester och åtta Node-tester gröna. Första publiceringen fick PASS på andra försöket (80 %, inga HIGH, 6/6 källor) och gick live via `c41dc74` och `386cccc`, med distribution 5/5.
+- Redaktionell komplettering återför Alibabas Qwen 4 som nyhetsnotis och preciserar två kvarvarande invändningar. Runnerns `--resume-from-validation` validerar det redigerade utkastet för innevarande ISO-vecka före ordinarie publiceringssteg.
 
 ## 2026-11-30 — [lutra] V48 omskriven med bredare nyhetsurval
 - Poängsättning, källor, research och skrivning prioriterar samhället, ekonomin, politiken och betydande modellnyheter. Repon filtreras bort, nischstoff får högst en notis och källor utan faktaunderlag går inte till skrivsteget. Nya nummer använder sajtens befintliga format utan segment.

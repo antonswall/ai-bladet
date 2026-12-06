@@ -102,12 +102,12 @@ CANDIDATE_COUNT=0
 if [ -f "$CANDIDATE_FILE" ]; then
     CANDIDATE_COUNT=$(python -c "import json; print(len(json.load(open('$CANDIDATE_FILE')).get('candidates', [])))" 2>/dev/null || echo 0)
 fi
-if [ "${1:-}" = "--resume-from-write" ]; then
+if [ "${1:-}" = "--resume-from-write" ] || [ "${1:-}" = "--resume-from-validation" ]; then
     if [ "$CANDIDATE_COUNT" -eq 0 ] || [ ! -s "$RESEARCH_FILE" ]; then
         echo "❌ Återupptagning kräver sparade kandidater och research för $WEEK_STEM"
         exit 1
     fi
-    echo "♻️  Återupptar skrivning för $WEEK_STEM från $RESEARCH_FILE"
+    echo "♻️  Återupptar $WEEK_STEM från $RESEARCH_FILE"
 else
     if [ "$CANDIDATE_COUNT" -gt 0 ]; then
         echo "♻️  Återupptar från sparade kandidater: $CANDIDATE_FILE ($CANDIDATE_COUNT st)"
@@ -119,15 +119,23 @@ else
     python research.py --limit 15 || { echo "❌ research failade"; exit 1; }
     python images.py || { echo "❌ images failade"; exit 1; }
 fi
-python write.py "$RESEARCH_FILE" --output "$ISSUE_FILE" || { echo "❌ write failade"; exit 1; }
+MAX_RETRIES=3
+if [ "${1:-}" = "--resume-from-validation" ]; then
+    if [ ! -s "$ISSUE_FILE" ]; then
+        echo "❌ Återupptagning från validering kräver $ISSUE_FILE"
+        exit 1
+    fi
+    MAX_RETRIES=1
+else
+    python write.py "$RESEARCH_FILE" --output "$ISSUE_FILE" || { echo "❌ write failade"; exit 1; }
+fi
 
 echo "✅ Pipeline klar"
 
 # ── Steg 2: Validering + Retry-loop ──────────────────────────
 echo ""
-echo "🔍 Validerar (max 3 försök)..."
+echo "🔍 Validerar (max $MAX_RETRIES försök)..."
 
-MAX_RETRIES=3
 ATTEMPT=0
 VALIDATE_EXIT=1
 
