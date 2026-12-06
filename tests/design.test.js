@@ -50,3 +50,25 @@ test('all existing editions render with unique IDs and valid section anchors', (
     }
   }
 });
+
+test('source image captions link to the original article and photographer credits stay plain', () => {
+  const lead = {
+    ...issue.lead,
+    credit: 'Bild från källartikeln',
+    source_url: 'https://example.com/nyhet?a=1&b=2',
+  };
+  const story = {
+    ...issue.stories[0],
+    credit: 'Foto · Fotograf / CC BY 4.0',
+    source_url: 'https://example.com/annan-nyhet',
+  };
+  const html = renderIssue({ ...issue, lead, stories: [story] }, 'permalink');
+  assert.match(html, /<figcaption class="figure-credit"><a href="https:\/\/example\.com\/nyhet\?a=1&amp;b=2">Bild från källartikeln<\/a><\/figcaption>/);
+  assert.match(html, /<figcaption class="figure-credit">Foto · Fotograf \/ CC BY 4\.0<\/figcaption>/);
+  const stockCredit = renderIssue({
+    ...issue, lead, stories: [{ ...story, image_source_url: 'https://example.com/foto' }],
+  }, 'permalink');
+  assert.match(stockCredit, /<figcaption class="figure-credit"><a href="https:\/\/example\.com\/foto">Foto · Fotograf \/ CC BY 4\.0<\/a><\/figcaption>/);
+  const unsafe = renderIssue({ ...issue, lead: { ...lead, source_url: 'javascript:alert(1)' } }, 'permalink');
+  assert.match(unsafe, /<figcaption class="figure-credit">Bild från källartikeln<\/figcaption>/);
+});

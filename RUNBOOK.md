@@ -39,6 +39,13 @@ AI_BLADET_ALLOW_OPENROUTER=0 bash ~/ai-bladet/pipeline/run_weekly.sh --resume-fr
 ⚠️ Skriver över `content/ÅÅÅÅ-VV.md` för innevarande vecka (write.py regenererar).
 Vill du behålla en handtrimmad utgåva: ta en kopia först.
 
+För en rättelse av redan publicerad utgåva där ljud, meme och övrig distribution
+ska återanvändas, kör validering, bygge, push och livekontroll med:
+
+```bash
+AI_BLADET_ALLOW_OPENROUTER=0 bash ~/ai-bladet/pipeline/run_weekly.sh --resume-from-validation --keep-distribution
+```
+
 ## Fel-lägen & åtgärder
 
 ### 1. Validering underkänd efter 3 försök

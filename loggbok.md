@@ -1,5 +1,10 @@
 # AI-Bladet — Loggbok
 
+## 2026-12-06 — [lutra] V49: Guardian-överlägg ersatta
+- Bildsteget väljer Openverse, bildbank eller AI-Bladets grafik vid CDN-överlägg. Valideringen stoppar kvarvarande överlägg. Källbilder får bildtexten ”Bild från källartikeln” med länk till originalartikeln.
+- V49 har fyra licensierade fotografier med källänk och två egna grafikbilder. Endast bildmetadata ändrades. V48 saknade överlägg. Fyra Python-regressioner och bildtextstestet RED→GREEN.
+- Backup och kontrollevidens: `pipeline/output/v49-image-fix-20261206-145217/`. Rättelsen går via runnerns validering med OpenRouter av och `--keep-distribution` för befintligt ljud och meme.
+
 ## 2026-12-06 — [lutra] V49: källbunden skrivning och validering
 - Söndagskörningen föll tre gånger med 0 % och HIGH-flaggor. Skrivsteget kunde blanda briefar. Valideringen läste bara de första tio researchposterna och kapade dessutom promptens research vid 18 000 tecken.
 - Skrivsteget instrueras att hålla varje artikel inom sin brief. Faktakollen får de publicerade artiklarnas briefar via käll-URL. Retry får samtliga flaggor och föregående utkast.

@@ -29,6 +29,7 @@ from urllib.parse import urlparse, urlunparse
 import requests
 
 from editorial import TECHNICAL_HEADLINE, brief_only, has_evidence, repo_candidate
+from images import has_image_overlay
 from llm import llm_call
 import yaml
 
@@ -373,7 +374,17 @@ Svara endast med JSON:
     result["konsekvensrad"] = _check_konsekvensrad(issue)
     result["news_editorial"] = news_editorial
 
-    # Hård gate: en enda obekräftad HIGH-allvarlig faktaflagga blockerar deploy,
+    for article in [fm.get("lead", {}), *fm.get("stories", [])]:
+        if has_image_overlay(article.get("image", "")):
+            result["issues"].append({
+                "severity": "high",
+                "location": article.get("headline") or "Bild",
+                "claim": "Bild-URL",
+                "problem": "Använd en bild utan källans överlägg. Kopiera bild-URL och bildtext från research.",
+                "supported": False,
+            })
+
+    # Hård gate: en enda obekräftad HIGH-allvarlig flagga blockerar deploy,
     # oavsett pass-rate. (Anton 2026-06-18: fakta går före kadens. Retry-loopen i
     # run_weekly.sh skickar high/medium-flaggor till Sonnet för rättning först.)
     result["high_issues"] = [

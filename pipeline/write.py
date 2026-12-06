@@ -237,8 +237,8 @@ REDAKTIONELLA REGLER — inga undantag:
    med EXAKT samma URL — kopiera tecken för tecken, hitta aldrig på eller ändra en
    URL. Saknar storyn bild: utelämna image-raden helt (framsidan visar då en
    snygg fallback). Matcha bilden till rätt story — blanda inte ihop dem.
-   Kopiera även Byline ordagrant till credit — det är fotografens/källans
-   attribution och licens och får aldrig ändras eller hittas på.
+   Kopiera även Bildtext ordagrant till credit. Den anger var bilden hittades
+   eller återger fotograf och licens när de är kända. Lägg aldrig till egna uppgifter.
 
 13. FYNDIGA RUBRIKER — MEN ALDRIG PÅ BEKOSTNAD AV FAKTA
    Rubriker får vara säljande och tabloida, men varje påstående i en rubrik måste
@@ -365,7 +365,7 @@ Citat:
 {chr(10).join(f'  "{q.get("text", "")}" — {q.get("speaker", "")}' for q in quotes)}
 
 Bild (kopiera URL:en EXAKT om du väljer denna story): {image if image else 'Ingen bild'}
-Byline (kopiera EXAKT till credit-fältet): {credit if credit else 'Ingen'}
+Bildtext (kopiera EXAKT till credit-fältet): {credit if credit else 'Ingen'}
 """
         stories_text += "\n---\n"
 
@@ -427,14 +427,14 @@ lead:
     50–70 ord som sätter nyheten i sammanhang, grundat i research (regel 11).
     OBS: indentera med 4 mellanslag. Blankrader mellan stycken ska vara HELT tomma.
   image: "Klistra in Bild-URL:en EXAKT från den valda lead-storyn. Utelämna raden helt om storyn saknar bild."
-  credit: "Klistra in Byline EXAKT från den valda lead-storyn (t.ex. 'Foto · X / CC BY 2.0'). Utelämna om bild saknas."
+  credit: "Klistra in Bildtext EXAKT från den valda lead-storyn (t.ex. 'Foto · X / CC BY 2.0'). Utelämna om bild saknas."
 stories:
   - kicker: "Nyhetens kategori, exempelvis Ekonomi, Samhälle, Politik, Kultur eller Modeller"
     source_url: "Exakt Käll-URL för artikeln"
     headline: "En konkret rubrik som berättar vad som står på spel"
     ingress: "40–60 ord om vad som hänt och varför det spelar roll"
     image: "Exakt Bild-URL för artikeln. Utelämna om bild saknas."
-    credit: "Exakt Byline till bilden. Utelämna om bild saknas."
+    credit: "Exakt Bildtext till bilden. Utelämna om bild saknas."
     body: |
       Vad hände, vem säger vad och varför spelar det roll? Beskriv nyheten med belagda fakta i flera stycken.
 

@@ -6,7 +6,7 @@ Väljer en bild per story som faktiskt illustrerar innehållet.
 
 Strategi (prioritetsordning):
 1. OG-bild från källan (<meta property="og:image">) — direkt, annars via
-   r.jina.ai-proxy (samma trick som research.py, klarar Cloudflare).
+   r.jina.ai-proxy. Bilder med CDN-överlägg går direkt till nivå 3–5.
 2. AI-genererad lead-bild — Pollinations.ai (gratis, ingen nyckel) för
    veckans lead-kandidat. Sparas lokalt i static/img/generated/.
 3. Openverse-sökning — CC-licensierade foton på konkreta nyckelord från
@@ -22,8 +22,9 @@ import json
 import re
 import sys
 from datetime import datetime, timezone
+from html import unescape
 from pathlib import Path
-from urllib.parse import quote, urlparse
+from urllib.parse import parse_qsl, quote, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -38,6 +39,7 @@ INPUT_DIR = PIPELINE_DIR / "output" / "researched"
 OUTPUT_DIR = PIPELINE_DIR / "output" / "images"
 GENERATED_DIR = PIPELINE_DIR.parent / "static" / "img" / "generated"
 SITE_URL = "https://ai-bladet.pages.dev"
+SOURCE_IMAGE_CREDIT = "Bild från källartikeln"
 REQUEST_TIMEOUT = 15
 JINA_BASE = "https://r.jina.ai"
 OPENVERSE_API = "https://api.openverse.org/v1/images/"
@@ -104,13 +106,9 @@ def find_image_in_text(text: str) -> str | None:
     """Hitta bild-URL i markdown-text (full_text_excerpt)."""
     if not text:
         return None
-    md_match = re.search(r"!\[.*?\]\((https?://[^\s)]+\.(?:jpg|jpeg|png|webp|gif))\)", text)
-    if md_match:
-        return md_match.group(1)
-    url_match = re.search(r"(https?://[^\s]+\.(?:jpg|jpeg|png|webp|gif))", text)
-    if url_match:
-        return url_match.group(1)
-    return None
+    match = re.search(r"https?://[^\s)<>]+?\.(?:jpe?g|png|webp|gif)"
+                      r"(?:[?#][^\s)<>]*)?(?=$|[\s)<>])", text, re.IGNORECASE)
+    return match.group(0) if match else None
 
 
 # Generiska textkort/repo-kort är inte pressbilder (Anton 2026-11-01): GitHub-OG-kort
@@ -121,8 +119,18 @@ BLOCKED_IMAGE_PATTERNS = (
 )
 
 
+def has_image_overlay(url: str) -> bool:
+    if not url:
+        return False
+    try:
+        query = urlparse(unescape(url)).query
+    except ValueError:
+        return False
+    return any(key.lower().startswith("overlay-") for key, _ in parse_qsl(query, keep_blank_values=True))
+
+
 def is_blocked_image(url: str) -> bool:
-    return bool(url) and any(pat in url for pat in BLOCKED_IMAGE_PATTERNS)
+    return bool(url) and (has_image_overlay(url) or any(pat in url for pat in BLOCKED_IMAGE_PATTERNS))
 
 
 def verify_image(url: str) -> bool:
@@ -132,14 +140,16 @@ def verify_image(url: str) -> bool:
     try:
         r = requests.head(url, headers={"User-Agent": USER_AGENT},
                           timeout=8, allow_redirects=True)
+        if is_blocked_image(r.url):
+            return False
         content_type = r.headers.get("Content-Type", "")
         if r.status_code == 200 and "image" in content_type:
             return True
         # Vissa CDN:er svarar fel på HEAD — testa GET på första bytes
-        r = requests.get(url, headers={"User-Agent": USER_AGENT, "Range": "bytes=0-1023"},
-                         timeout=8, allow_redirects=True, stream=True)
-        content_type = r.headers.get("Content-Type", "")
-        return r.status_code in (200, 206) and "image" in content_type
+        with requests.get(url, headers={"User-Agent": USER_AGENT, "Range": "bytes=0-1023"},
+                          timeout=8, allow_redirects=True, stream=True) as r:
+            return (r.status_code in (200, 206) and not is_blocked_image(r.url)
+                    and "image" in r.headers.get("Content-Type", ""))
     except Exception:
         return False
 
@@ -286,12 +296,12 @@ def find_images(input_path: Path, output_path: Path) -> dict:
         og = extract_og_image(story.get("url", ""))
         if not og:
             og = find_image_in_text(story.get("full_text_excerpt", ""))
-        if og and og not in used and verify_image(og):
-            src = story.get("source_label", "källan")
-            img_url, credit, level = og, f"Foto · {src} (pressbild)", "og"
+        branded = has_image_overlay(og)
+        if og and not branded and og not in used and verify_image(og):
+            img_url, credit, level = og, SOURCE_IMAGE_CREDIT, "og"
 
         # 2. AI-genererad bild för lead-kandidaten
-        if not img_url and i == lead_idx:
+        if not img_url and not branded and i == lead_idx:
             result = generate_lead_image(story, week)
             if result:
                 img_url, credit, level = *result, "ai"

@@ -21,6 +21,7 @@ const SEGMENT = {
   },
 };
 
+const SOURCE_IMAGE_CREDIT = 'Bild från källartikeln';
 const KONSEKVENS_MARKER = 'Vad betyder det för dig:';
 
 function renderIssue(issue, mode, prev, next, allIssues) {
@@ -87,7 +88,7 @@ function renderIssue(issue, mode, prev, next, allIssues) {
     // SEO: Unique id per article for anchor links / Google
     const storyId = `story-${week}-${i}`;
     let card = `<article class="story-card" id="${storyId}">
-      ${figure(s.image, s.headline, 'story-figure', s.credit)}
+      ${figure(s, s.headline, 'story-figure')}
       <div class="story-text">
         ${s.kicker ? `<div class="story-kicker">${esc(s.kicker)}</div>` : ''}
         <h2 class="story-headline">${esc(s.headline)}</h2>
@@ -148,7 +149,7 @@ function renderIssue(issue, mode, prev, next, allIssues) {
   // Lead
   const defaultKicker = segmented ? 'VECKANS VERKTYG' : 'VECKANS STÖRSTA';
   const leadHtml = lead ? `<section class="lead">
-      <div class="lead-visual">${figure(lead.image, lead.headline || title, 'lead-figure', lead.credit)}
+      <div class="lead-visual">${figure(lead, lead.headline || title, 'lead-figure')}
       ${lead.analysis ? `<aside class="lead-analysis"><span class="lead-analysis-label">AI-Bladets analys</span><p>${esc(lead.analysis)}</p></aside>` : ''}</div>
       <div class="lead-copy">
       <div class="lead-kicker">${esc(lead.kicker || defaultKicker)}<span class="lead-sources">${sources ? `· ${sources} källor` : ''}</span></div>
@@ -326,19 +327,30 @@ function esc(str) {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-// Image block with a built-in fallback + press credit. Many source image URLs
-// 404 over time; the branded placeholder always sits behind the image, so a
-// broken <img> simply removes itself (inline onerror — works before app.js) and
-// the placeholder shows through. `credit` renders a newspaper-style photo byline.
-function figure(url, alt, cls, credit) {
+// The placeholder sits behind the image and shows through if loading fails.
+function figure(article, alt, cls) {
+  const { image: url, credit, image_source_url, source_url } = article;
   const img = url
     ? `<img class="figure-img" src="${esc(url)}" alt="${esc(alt || '')}" loading="${cls === 'lead-figure' ? 'eager' : 'lazy'}"${cls === 'lead-figure' ? ' fetchpriority="high"' : ''} decoding="async" data-fail="self">`
     : '';
-  const cap = credit ? `<figcaption class="figure-credit">${esc(credit)}</figcaption>` : '';
+  const source = webUrl(image_source_url || (credit === SOURCE_IMAGE_CREDIT ? source_url : ''));
+  const caption = source
+    ? `<a href="${esc(source)}">${esc(credit)}</a>`
+    : esc(credit);
+  const cap = caption ? `<figcaption class="figure-credit">${caption}</figcaption>` : '';
   return `<figure class="figure ${cls}">
     <span class="figure-frame">${img}<span class="figure-fallback" aria-hidden="true">AI<span class="figure-fallback-b">-Bladet</span></span></span>
     ${cap}
   </figure>`;
+}
+
+function webUrl(value) {
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+  } catch {
+    return '';
+  }
 }
 
 module.exports = { renderIssue };

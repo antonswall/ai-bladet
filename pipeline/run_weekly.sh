@@ -8,6 +8,15 @@ set -euo pipefail
 # system-bin och Hermes-venv så att inget steg kraschar tyst på saknad binär.
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$HOME/ai-bladet/pipeline/.venv/bin:$HOME/.hermes/hermes-agent/venv/bin:$PATH"
 
+KEEP_DISTRIBUTION=0
+if [ "${2:-}" = "--keep-distribution" ]; then
+    if [ "${1:-}" != "--resume-from-validation" ]; then
+        echo "❌ --keep-distribution kräver --resume-from-validation"
+        exit 1
+    fi
+    KEEP_DISTRIBUTION=1
+fi
+
 PROJECT_DIR="$HOME/ai-bladet"
 PIPELINE_DIR="$PROJECT_DIR/pipeline"
 mkdir -p "$PROJECT_DIR/pipeline/output"
@@ -249,6 +258,13 @@ if [ "$VALIDATE_EXIT" -eq 0 ]; then
                 || { echo "❌ git commit failade — ingen push"; exit 1; }
         fi
         git push origin main || { echo "❌ git push failade"; exit 1; }
+
+        if [ "$KEEP_DISTRIBUTION" -eq 1 ]; then
+            python "$PIPELINE_DIR/verify_deploy.py" --issue "$ISSUE_FILE" --require-assets \
+                || { echo "❌ Rättelsen kunde inte verifieras live"; exit 1; }
+            echo "🚀 Rättelse deployad till ai-bladet.pages.dev med befintlig distribution"
+            exit 0
+        fi
 
         ISSUE_FILE="$PROJECT_DIR/content/$WEEK_STEM.md"
         python "$PIPELINE_DIR/verify_deploy.py" --issue "$ISSUE_FILE" \
