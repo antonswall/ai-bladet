@@ -1,5 +1,10 @@
 # AI-Bladet — Loggbok
 
+## 2026-12-06 — [lutra] V49: oberoende livekontroll av bildrättelsen
+- Rättelsen finns i `307f720` och `e659015` på `origin/main`. Ordinarie runner byggde och publicerade från de sparade bildvalen med befintlig distribution. Valideringsgrinden passerade med 100 %, 0 flaggor och 6/6 källor. RED-loggar finns i den tidigare backupen. Ny körning gav 100 Python-tester, 4 deltester och 9 Node-tester gröna.
+- Cloudflare svarade HTTP 200 på permalänken. HTML matchade Git-bygget byte för byte. Alla sex bildfiler svarade HTTP 200 och matchade bygget. 0 bild-URL:er med överlägg och 0 Guardian-fotokrediter.
+- `web_extract` gav den gamla sidan för den exakta adressen. En unik queryparameter gav rätt version med samtliga sex nya bilder och krediter. Båda svaren och SHA-256 finns i `pipeline/output/v49-live-recheck-20261206-OOGTT8/`. Återanvände befintligt bygge och publicering.
+
 ## 2026-12-06 — [lutra] V49: Guardian-överlägg ersatta
 - Bildsteget väljer Openverse, bildbank eller AI-Bladets grafik vid CDN-överlägg. Valideringen stoppar kvarvarande överlägg. Källbilder får bildtexten ”Bild från källartikeln” med länk till originalartikeln.
 - V49 har fyra licensierade fotografier med källänk och två egna grafikbilder. Endast bildmetadata ändrades. V48 saknade överlägg. Fyra Python-regressioner och bildtextstestet RED→GREEN.

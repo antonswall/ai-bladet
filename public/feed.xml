@@ -7,6 +7,13 @@
 <atom:link href="https://ai-bladet.pages.dev/feed.xml" rel="self" type="application/rss+xml"/>
 <language>sv</language>
 <item>
+  <title>Cyberattacker mot myndigheter och ny OpenAI-modell — Vecka 50 2026</title>
+  <description>Maryland utlyser undantagstillstånd, Warren siktar på AI-industrin och OpenAI lanserar GPT-6.3 Astra.</description>
+  <link>https://ai-bladet.pages.dev/v/2026/50/</link>
+  <guid>https://ai-bladet.pages.dev/v/2026/50/</guid>
+  <pubDate>Sun, 13 Dec 2026 00:00:00 GMT</pubDate>
+</item>
+<item>
   <title>Nvidia-chefen i hetluften och oro för AI-kraschen — Vecka 49 2026</title>
   <description>Senatens förhör med Jensen Huang, OECD:s kraschvarning, AI-protester i London och Alibabas nya Qwen-modell.</description>
   <link>https://ai-bladet.pages.dev/v/2026/49/</link>
@@ -138,13 +145,6 @@
   <link>https://ai-bladet.pages.dev/v/2026/31/</link>
   <guid>https://ai-bladet.pages.dev/v/2026/31/</guid>
   <pubDate>Sun, 26 Jul 2026 00:00:00 GMT</pubDate>
-</item>
-<item>
-  <title>Grok tar plats i Excel — och OpenAI svarar i telefon — Vecka 30 2026</title>
-  <description>xAI rullar ut Grok i Microsoft Excel, OpenAI visar att agenter klarar 75 % av supportärendena.</description>
-  <link>https://ai-bladet.pages.dev/v/2026/30/</link>
-  <guid>https://ai-bladet.pages.dev/v/2026/30/</guid>
-  <pubDate>Sun, 19 Jul 2026 00:00:00 GMT</pubDate>
 </item>
 </channel>
 </rss>
