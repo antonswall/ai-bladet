@@ -254,6 +254,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://ai-bladet.pages.dev/ordbok/oppen-modell</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://ai-bladet.pages.dev/ordbok/sjalvhostad-ai</loc>
     <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
@@ -398,6 +404,12 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://ai-bladet.pages.dev/audio/2026-51.mp3</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://ai-bladet.pages.dev/audio/test.mp3</loc>
     <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
@@ -513,6 +525,12 @@
   </url>
   <url>
     <loc>https://ai-bladet.pages.dev/memes/2026-50.png</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://ai-bladet.pages.dev/memes/2026-51.png</loc>
     <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
