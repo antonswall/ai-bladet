@@ -7,6 +7,13 @@
 <atom:link href="https://ai-bladet.pages.dev/feed.xml" rel="self" type="application/rss+xml"/>
 <language>sv</language>
 <item>
+  <title>USA kräver granskning av reverse acquihires, Mistral släpper modeller — Vecka 51 2026</title>
+  <description>USA vill granska talangköp via licens, Mistral släpper öppna modeller och Grok stäms efter ett dödsfall.</description>
+  <link>https://ai-bladet.pages.dev/v/2026/51/</link>
+  <guid>https://ai-bladet.pages.dev/v/2026/51/</guid>
+  <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+</item>
+<item>
   <title>Cyberattacker mot myndigheter och ny OpenAI-modell — Vecka 50 2026</title>
   <description>Maryland utlyser undantagstillstånd, Warren siktar på AI-industrin och OpenAI lanserar GPT-6.3 Astra.</description>
   <link>https://ai-bladet.pages.dev/v/2026/50/</link>
@@ -138,13 +145,6 @@
   <link>https://ai-bladet.pages.dev/v/2026/32/</link>
   <guid>https://ai-bladet.pages.dev/v/2026/32/</guid>
   <pubDate>Sun, 02 Aug 2026 00:00:00 GMT</pubDate>
-</item>
-<item>
-  <title>xAI fyller på Copilot — och bygger webbappar i chatten — Vecka 31 2026</title>
-  <description>Grok 4.5 i GitHub Copilot, Build Mode för webbprojekt och en ny röstmodell — xAI dominerar veckans verktygsflöde.</description>
-  <link>https://ai-bladet.pages.dev/v/2026/31/</link>
-  <guid>https://ai-bladet.pages.dev/v/2026/31/</guid>
-  <pubDate>Sun, 26 Jul 2026 00:00:00 GMT</pubDate>
 </item>
 </channel>
 </rss>
